@@ -12,6 +12,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory, override_settings
 from django.utils import translation
+from django.utils.datastructures import MultiValueDict
 from django.utils.functional import Promise
 from django_tomselect.middleware import TomSelectMiddleware
 
@@ -31,6 +32,7 @@ from tests.factories import (
 )
 from tests.i18n_sweep import visit_fields_checks_source
 from tests.testapp.models import (
+    MINERAL,
     ROCK_TYPE,
     CoreSample,
     Deposit,
@@ -641,6 +643,141 @@ class TestConceptsByVocabularyFieldDrawing:
 
         with django_assert_num_queries(1):
             field.widget.render("keywords", None, {"id": "id_keywords"})
+
+
+class ConceptsByVocabularyNoteForm(forms.ModelForm):
+    keywords = ConceptsByVocabularyField(
+        ["https://example.org/vocabularies/rock-type", MINERAL]
+    )
+
+    class Meta:
+        model = FieldNote
+        fields = ["name", "keywords"]
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldSavesToTheModelField:
+    def concepts(self):
+        rock = RecordFactory(scheme=ConceptSchemeFactory(name="Rock type"))
+        mineral = RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        return rock, mineral
+
+    def note_holding(self, *concepts):
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set(concepts)
+        return note
+
+    def submission(self, rocks=(), minerals=(), **extra):
+        return MultiValueDict(
+            {
+                "name": ["Note"],
+                "keywords_0": [concept.uri for concept in rocks],
+                "keywords_1": [concept.uri for concept in minerals],
+                **{key: [value] for key, value in extra.items()},
+            }
+        )
+
+    def test_the_field_hands_the_model_field_to_every_box(self):
+        form = ConceptsByVocabularyNoteForm()
+        form["keywords"]
+
+        assert [box.widget.model_field for box in form.fields["keywords"].fields] == [
+            FieldNote._meta.get_field("keywords")
+        ] * 2
+
+    def test_drawing_sorts_the_records_concepts_into_their_boxes(self):
+        rock, mineral = self.concepts()
+        form = ConceptsByVocabularyNoteForm(instance=self.note_holding(rock, mineral))
+
+        assert form["keywords"].value() == [[rock.uri], [mineral.uri]]
+
+    def test_saving_writes_every_boxs_choices_to_the_model_field_once(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock)
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock], minerals=[mineral]), instance=note
+        )
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert sorted(note.keywords.values_list("pk", flat=True)) == sorted(
+            [rock.pk, mineral.pk]
+        )
+
+    def test_a_concept_chosen_in_two_boxes_is_saved_once(self):
+        rock, _ = self.concepts()
+
+        field = ConceptsByVocabularyField(["a", "b"])
+
+        assert field.compress([[rock], [rock]]) == [rock]
+
+    def test_saving_with_a_box_emptied_removes_what_it_held(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock, mineral)
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock]), instance=note
+        )
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert list(note.keywords.all()) == [rock]
+
+    def test_a_plain_form_cleans_to_the_chosen_concepts(self):
+        rock, mineral = self.concepts()
+
+        class PlainForm(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                ["https://example.org/vocabularies/rock-type", MINERAL]
+            )
+
+        form = PlainForm(self.submission(rocks=[rock], minerals=[mineral]))
+
+        assert form.is_valid(), form.errors
+        assert sorted(r.pk for r in form.cleaned_data["keywords"]) == sorted(
+            [rock.pk, mineral.pk]
+        )
+
+    def test_a_submission_left_untouched_reports_no_change(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock, mineral)
+
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock], minerals=[mineral]), instance=note
+        )
+
+        assert "keywords" not in form.changed_data
+
+    def test_a_submission_that_adds_a_concept_reports_a_change(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock)
+
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock], minerals=[mineral]), instance=note
+        )
+
+        assert "keywords" in form.changed_data
+
+    def test_a_disabled_field_draws_the_records_concepts_and_saving_keeps_them(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock, mineral)
+
+        class DisabledForm(ConceptsByVocabularyNoteForm):
+            keywords = ConceptsByVocabularyField(
+                ["https://example.org/vocabularies/rock-type", MINERAL],
+                disabled=True,
+            )
+
+        form = DisabledForm(self.submission(), instance=note)
+
+        assert form["keywords"].value() == [[rock.uri], [mineral.uri]]
+        assert form.is_valid(), form.errors
+        form.save()
+        assert sorted(note.keywords.values_list("pk", flat=True)) == sorted(
+            [rock.pk, mineral.pk]
+        )
+        assert "keywords" not in form.changed_data
 
 
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper

@@ -4,7 +4,7 @@ import copy
 from urllib.parse import urlencode
 
 from django import forms
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
 from django.urls import NoReverseMatch
 from django.utils.html import escape
 from django.utils.translation import gettext_lazy as _
@@ -17,6 +17,7 @@ from django_tomselect.widgets import TomSelectModelMultipleWidget, TomSelectMode
 
 from .admin import related_field_widget_wrapper_class
 from .checks import AUTOCOMPLETE_URL_NAME
+from .fields import ConceptFieldMixin
 from .models import ConceptScheme, Record
 
 __all__ = [
@@ -240,6 +241,15 @@ class MultiConceptChoiceField(  # type: ignore[misc]
         self.widget.model_field = model_field
 
 
+class SortedValue(list):
+    """A field's concepts already sorted into one entry per box.
+
+    A box that takes several concepts holds a list of URIs. A box that takes one holds a
+    URI or ``None``. Data read from a submission arrives as one, which tells it apart
+    from a record's concepts, which :meth:`ConceptsByVocabularyField.prepare_value` sorts.
+    """
+
+
 class ConceptsByVocabularyWidget(forms.MultiWidget):
     """Draw one labelled search box for each vocabulary a field lists.
 
@@ -257,9 +267,66 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         self.vocabulary_uris = tuple(vocabulary_uris)
         super().__init__(widgets, attrs)
 
+    @property
+    def multiple(self):
+        """Say, box by box, whether the box takes several concepts."""
+        return [
+            isinstance(widget, TomSelectModelMultipleWidget) for widget in self.widgets
+        ]
+
+    @staticmethod
+    def concept_uris(value):
+        """Return the URIs of concepts given as records or as URIs.
+
+        Args:
+            value: One record or URI, or a list of them. Empty entries are left out.
+
+        Returns:
+            The URIs.
+        """
+        if isinstance(value, (Record, str)):
+            value = [value]
+        uris = []
+        for item in value or ():
+            if isinstance(item, Record):
+                uris.append(item.uri)
+            elif item not in (None, ""):
+                uris.append(str(item))
+        return uris
+
+    def sort(self, value):
+        """Sort concepts into boxes, in the order the vocabularies are listed.
+
+        Args:
+            value: The concepts, as records or URIs.
+
+        Returns:
+            The boxes as a :class:`SortedValue`, and the URIs no box can show: every
+            concept after the first in a box that takes one.
+        """
+        uris = self.concept_uris(value)
+        scheme_of = dict(
+            Record.objects.filter(uri__in=uris).values_list("uri", "scheme__uri")
+        )
+        boxes, overflow = SortedValue(), []
+        for vocabulary, takes_several in zip(
+            self.vocabulary_uris, self.multiple, strict=True
+        ):
+            found = [uri for uri in uris if scheme_of.get(uri) == vocabulary]
+            if takes_several:
+                boxes.append(found)
+            else:
+                boxes.append(found[0] if found else None)
+                overflow.extend(found[1:])
+        return boxes, overflow
+
     def decompress(self, value):
-        """Split a field's value into one entry per box."""
-        return [None] * len(self.widgets)
+        """Sort a field's concepts into boxes."""
+        return self.sort(value)[0]
+
+    def value_from_datadict(self, data, files, name):
+        """Read every box from the submitted data, marked as already sorted."""
+        return SortedValue(super().value_from_datadict(data, files, name))
 
     def get_context(self, name, value, attrs):
         """Draw each box with its own widget, its vocabulary's name and its definition."""
@@ -332,6 +399,7 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             raise ValueError(
                 f"fields names vocabularies the field does not list: {sorted(unknown)}"
             )
+        self.kept = []
         boxes = [self.box_field(fields.get(uri)) for uri in self.vocabulary_uris]
         for uri, box in zip(self.vocabulary_uris, boxes, strict=True):
             box.widget.vocabulary = uri
@@ -378,3 +446,62 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         result = super().__deepcopy__(memo)
         result.link_boxes()
         return result
+
+    def get_bound_field(self, form, field_name):
+        """Hand the model field this form field saves to, if any, to every box."""
+        model = getattr(getattr(form, "_meta", None), "model", None)
+        model_field = None
+        if model is not None:
+            try:
+                candidate = model._meta.get_field(field_name)
+            except FieldDoesNotExist:
+                candidate = None
+            if isinstance(candidate, ConceptFieldMixin):
+                model_field = candidate
+        for widget in self.widget.widgets:
+            widget.model_field = model_field
+        return super().get_bound_field(form, field_name)
+
+    def _clean_bound_field(self, bf):
+        """Work out the concepts no box shows, then clean the submitted boxes."""
+        held = self.widget.concept_uris(bf.initial)
+        _, overflow = self.widget.sort(held)
+        self.kept = [
+            *Record.objects.filter(uri__in=held).exclude(
+                scheme__uri__in=self.vocabulary_uris
+            ),
+            *Record.objects.filter(uri__in=overflow),
+        ]
+        return super()._clean_bound_field(bf)
+
+    def clean(self, value):
+        """Clean the boxes, sorting a disabled field's own concepts into them first."""
+        if self.disabled and not isinstance(value, SortedValue):
+            value = self.widget.decompress(value)
+        return super().clean(value)
+
+    def prepare_value(self, value):
+        """Sort a record's concepts into boxes, unless they already arrive sorted."""
+        if isinstance(value, SortedValue):
+            return value
+        return self.widget.decompress(value)
+
+    def compress(self, data_list):
+        """Join every box's choices with the concepts no box shows, each once."""
+        chosen = list(self.kept)
+        for value in data_list or ():
+            if value is None:
+                continue
+            chosen.extend([value] if isinstance(value, Record) else value)
+        return list({record.pk: record for record in chosen}.values())
+
+    def has_changed(self, initial, data):
+        """Compare box by box, after sorting the record's concepts into boxes."""
+        if self.disabled:
+            return False
+        before = self.prepare_value(initial)
+        after = self.prepare_value(data)
+        return any(
+            set(self.widget.concept_uris(old)) != set(self.widget.concept_uris(new))
+            for old, new in zip(before, after, strict=True)
+        )
