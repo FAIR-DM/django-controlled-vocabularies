@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [v0.4.1] - 2026-12-03
+
 ### Fixed
 
 - **A required concept field no longer blocks the form with no message.** `ConceptWidget` and
