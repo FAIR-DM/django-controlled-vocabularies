@@ -565,7 +565,7 @@ class TestConceptsByVocabularyFieldDrawing:
             data=labelled(name, "en", statements), default_language="en"
         )
 
-    def test_each_box_is_labelled_with_its_vocabularys_name_and_described_by_its_definition(
+    def test_each_box_is_labelled_with_its_vocabularys_name_and_its_definition(
         self,
     ):
         rocks = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
@@ -612,7 +612,7 @@ class TestConceptsByVocabularyFieldDrawing:
         assert "Gesteinsarten." in html
         assert "Kinds of rock." not in html
 
-    def test_a_vocabulary_the_database_does_not_hold_is_labelled_with_its_uri_and_offers_nothing(
+    def test_a_vocabulary_not_in_the_database_is_labelled_with_its_uri_and_offers_nothing(
         self,
     ):
         uri = "https://example.org/vocabularies/not-imported"

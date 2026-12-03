@@ -79,7 +79,7 @@ field saves them back unchanged:
 
 The package draws plain, unstyled markup: a `<div data-concepts-by-vocabulary>` holding one
 `<div data-vocabulary="…">` per box, each with a `<label>`, the search box and the vocabulary's
-definition. Style that markup in your own stylesheet, or override the template
+definition. The field draws it through `ConceptsByVocabularyWidget`. Style that markup in your own stylesheet, or override the template
 `controlled_vocabularies/widgets/concepts_by_vocabulary.html` in your project.
 
 A box's help text can be imported text: a vocabulary's definition comes from the file it was

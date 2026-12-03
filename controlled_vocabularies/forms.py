@@ -246,7 +246,8 @@ class SortedValue(list):
 
     A box that takes several concepts holds a list of URIs. A box that takes one holds a
     URI or ``None``. Data read from a submission arrives as one, which tells it apart
-    from a record's concepts, which :meth:`ConceptsByVocabularyField.prepare_value` sorts.
+    from a record's concepts, which
+    :meth:`ConceptsByVocabularyField.prepare_value` sorts.
     """
 
 
@@ -329,7 +330,7 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         return SortedValue(super().value_from_datadict(data, files, name))
 
     def get_context(self, name, value, attrs):
-        """Draw each box with its own widget, its vocabulary's name and its definition."""
+        """Draw each box with its widget, its vocabulary's name and its definition."""
         context = super().get_context(name, value, attrs)
         schemes = {
             scheme.uri: scheme
@@ -388,9 +389,7 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         self.vocabulary_uris = tuple(getattr(v, "uri", v) for v in vocabularies)
         if len(set(self.vocabulary_uris)) != len(self.vocabulary_uris):
             raise ImproperlyConfigured(
-                _(
-                    "ConceptsByVocabularyField lists a vocabulary more than once: %(uris)s."
-                )
+                _("ConceptsByVocabularyField lists a vocabulary twice: %(uris)s.")
                 % {"uris": list(self.vocabulary_uris)}
             )
         fields = {getattr(k, "uri", k): v for k, v in (fields or {}).items()}
@@ -416,7 +415,7 @@ class ConceptsByVocabularyField(forms.MultiValueField):
 
     @staticmethod
     def box_field(field):
-        """Return a copy of a declared field for one box, or an optional multi-concept field.
+        """Return a copy of a declared field for one box, or a default one.
 
         Args:
             field: The declared field, or ``None``.
@@ -431,8 +430,8 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             return MultiConceptChoiceField(required=False)
         if not isinstance(field, (ConceptChoiceField, MultiConceptChoiceField)):
             raise TypeError(
-                f"{type(field).__name__} is not a concept field: use ConceptChoiceField, "
-                "MultiConceptChoiceField or a subclass of one."
+                f"{type(field).__name__} is not a concept field: use "
+                "ConceptChoiceField, MultiConceptChoiceField or a subclass of one."
             )
         return copy.deepcopy(field)
 
