@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block head %}{{ block.super }}<c-controlled-vocabularies.rdf-alternates :alternates="rdf_alternates" />{% endblock %}
 {% comment %}
-  The title and lead text are the vocabulary's own (the view's page title and subtitle). Everything
+  The title and lead text are the vocabulary's own (the view's page title and lead). Everything
   else the page says about the vocabulary sits in the side panel, so the content column is the
   concept list and nothing else.
 {% endcomment %}

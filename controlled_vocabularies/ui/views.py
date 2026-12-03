@@ -222,7 +222,7 @@ class VocabularyDetailView(RepresentationMixin, StrippedSearchMixin, MVPListView
         # Otherwise the title reads as the record model's plural.
         return self.vocabulary.display_label()
 
-    def get_page_subtitle(self):
+    def get_page_lead(self):
         """Return the vocabulary's description, cut to the length of a lead paragraph."""
         entries = PropertyRows.in_reading_language(
             self.vocabulary.values("dcterms:description"),

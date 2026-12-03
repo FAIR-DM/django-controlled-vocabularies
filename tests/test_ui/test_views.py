@@ -925,7 +925,7 @@ class TestVocabularyDetailDescriptionAndIdentifier:
 
         response = client.get(vocabulary_page(scheme))
 
-        assert response.context["page"]["subtitle"] == (
+        assert response.context["page"]["title_args"]["lead"] == (
             "Periods, epochs and ages of the geological record."
         )
 
@@ -934,7 +934,7 @@ class TestVocabularyDetailDescriptionAndIdentifier:
 
         response = client.get(vocabulary_page(scheme))
 
-        assert not response.context["page"]["subtitle"]
+        assert not response.context["page"]["title_args"]["lead"]
 
     def test_the_lead_is_read_in_the_active_language(self, client):
         scheme = ConceptSchemeFactory(
@@ -952,7 +952,7 @@ class TestVocabularyDetailDescriptionAndIdentifier:
         with translation.override("de"):
             response = client.get(vocabulary_page(scheme))
 
-        assert response.context["page"]["subtitle"] == "Über Gesteine."
+        assert response.context["page"]["title_args"]["lead"] == "Über Gesteine."
 
     def test_a_description_running_to_several_paragraphs_is_shortened(self, client):
         description = " ".join(f"word{index}" for index in range(400))
@@ -1571,7 +1571,7 @@ class TestVocabularyDetailConceptPaging:
         assert response.status_code == 200
         assert listed_pks(response) == []
         assert response.context["page"]["title"] == "Geological Time Scale"
-        assert response.context["page"]["subtitle"] == (
+        assert response.context["page"]["title_args"]["lead"] == (
             "Periods, epochs and ages of the geological record."
         )
 

@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **The browsing pages need django-mvp 0.45.** The `ui` extra now requires
+  `django-mvp>=0.45.4,<0.46`, up from 0.31. A project that mounts the browsing pages adds
+  `"object_preferences"` and `"mvp_layout"` to `INSTALLED_APPS`,
+  `"mvp.middleware.PreferencesMiddleware"` to `MIDDLEWARE` and django-mvp's `PreferencesMixin`
+  to its user model, as
+  [adding the browsing pages](docs/how-to/add-the-browsing-pages-to-your-site.md) shows.
+
 ## [v0.3.2] - 2026-11-02
 
 ### Fixed
