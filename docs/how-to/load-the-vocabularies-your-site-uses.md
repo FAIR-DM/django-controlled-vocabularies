@@ -91,6 +91,7 @@ import would derive from its URI, and it is how every later run finds the vocabu
 python manage.py sync_vocabularies
 python manage.py sync_vocabularies rock-type https://vocab.example.org/mineral
 python manage.py sync_vocabularies --dry-run
+python manage.py sync_vocabularies --refresh
 ```
 
 The declared vocabularies load first, then the ones fields name. Each is imported in a
@@ -107,3 +108,31 @@ longer lists is reported and left alone, never deleted.
 - A vocabulary that fails, because its source cannot be fetched or read or the import refuses
   it, is reported with the reason, and nothing of it is kept. The others still load. The command
   exits non-zero if any failed, so a deployment script stops there.
+
+## Keeping fetched vocabularies between runs
+
+Without a cache, every run downloads every vocabulary it reads from an address, and a run while
+the publisher's server is down cannot load it at all. Name a directory to keep what is fetched:
+
+```python
+# settings.py
+CONTROLLED_VOCABULARIES_CACHE_DIR = BASE_DIR / ".vocabulary-cache"
+```
+
+Each document fetched from an address is kept there, with the `ETag` and `Last-Modified` the
+server sent. Local files are read as before and never copied.
+
+- A later run sends `If-None-Match` and `If-Modified-Since`. When the server answers
+  `304 Not Modified`, the kept copy is imported without downloading it again.
+- When the server cannot be reached, answers with a server error (5xx) or the transfer times
+  out, the kept copy is imported, and the command says so on stderr, naming the error and how
+  long ago the server last sent or confirmed the copy. With no copy kept, the vocabulary fails
+  as it would without a cache.
+- A `404`, or any other refusal from the server, is reported as a failure and never covered up by
+  the kept copy, because the address itself is wrong. So is a document that no longer parses.
+- `--refresh` downloads every vocabulary again without asking whether it changed and without
+  falling back on a kept copy, then keeps what it downloaded.
+
+Keep the directory somewhere that survives a deploy, such as a volume. In CI, keep it with the
+CI's own cache and give the cache a key that expires on its own, for example one per week.
+Test runs on one machine that name the same directory share what it holds.

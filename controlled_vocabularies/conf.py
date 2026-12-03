@@ -29,3 +29,14 @@ def get_declared_vocabularies() -> dict[str, dict]:
         The declarations, or an empty dict when the setting is absent.
     """
     return getattr(settings, "CONTROLLED_VOCABULARIES", {})
+
+
+def get_cache_dir() -> str | None:
+    """Return the directory ``sync_vocabularies`` keeps fetched documents in.
+
+    Reads ``settings.CONTROLLED_VOCABULARIES_CACHE_DIR``.
+
+    Returns:
+        The directory, or ``None`` when the setting is absent and nothing is kept.
+    """
+    return getattr(settings, "CONTROLLED_VOCABULARIES_CACHE_DIR", None)

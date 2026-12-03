@@ -155,6 +155,23 @@ A developer publishing a reusable app ships an abstract model whose concept fiel
 7. **Given** a vocabulary's URI named on the command line, **When** the command is run, **Then** only that vocabulary is loaded.
 8. **Given** a field naming a vocabulary or collection by slug, **When** the module declaring it is imported, **Then** it is refused, saying to name it by URI.
 
+### User Story 9 - A site keeps the vocabularies it fetches between runs (Priority: P3)
+
+A developer whose site reads its vocabularies from their published addresses names a directory in settings. Every run of `sync_vocabularies` keeps what it fetched there, downloads a vocabulary again only when the publisher has changed it, and still loads it from the kept copy when the publisher's server is down, saying so. A deployment keeps the directory on a volume, CI keeps it with its own cache, and test runs on one machine share it.
+
+**Why this priority**: Without it every run downloads every vocabulary, and a site cannot load a vocabulary while its server is down even though the same file was read the day before. The usual workaround, a committed copy, goes out of date silently. It is P3 because shipping the file with the project, which US-7 already supports, avoids the network altogether.
+
+**Independent Test**: Name a cache directory, serve a fixture vocabulary with an `ETag`, run the command, then answer the next request with a server error and confirm the vocabulary still loads and the command says it used the kept copy.
+
+**Acceptance Scenarios**:
+
+1. **Given** a cache directory and a vocabulary fetched before, **When** the command is run, **Then** the request carries `If-None-Match` and `If-Modified-Since` from the kept copy, and a `304 Not Modified` imports the kept copy.
+2. **Given** a kept copy, **When** the server cannot be reached, answers with a server error or the transfer times out, **Then** the kept copy is imported and the command reports the error and how old the copy is.
+3. **Given** no kept copy, **When** the fetch fails, **Then** the vocabulary fails as it does without a cache.
+4. **Given** a kept copy, **When** the server answers `404`, or sends a document that does not parse, **Then** the vocabulary fails and the kept copy is not imported.
+5. **Given** `--refresh`, **When** the command is run, **Then** every vocabulary is downloaded without asking whether it changed, a failure is not covered by a kept copy, and what was downloaded is kept.
+6. **Given** no cache directory, **When** the command is run, **Then** nothing is kept between runs.
+
 ### Edge Cases
 
 - A source value beginning with a scheme other than `http`/`https` is refused as an unsupported source, rather than being read as a relative filename that then fails to exist.
@@ -198,12 +215,16 @@ A developer publishing a reusable app ships an abstract model whose concept fiel
 - **FR-024**: A field's source that publishes a vocabulary other than the one the field names MUST be refused and leave nothing behind.
 - **FR-025**: Every fetch MUST ask for Turtle, RDF/XML or JSON-LD, so an address serving several representations answers with one the importer reads.
 - **FR-026**: A field's migration MUST record each vocabulary's URI and never its source, so changing a source needs no migration.
+- **FR-027**: When `CONTROLLED_VOCABULARIES_CACHE_DIR` names a directory, `sync_vocabularies` MUST keep each document it fetches there under its address, with the `ETag` and `Last-Modified` it was served with, and MUST ask for it conditionally on a later run. A `304 Not Modified` MUST import the kept copy. Without the setting, nothing MUST be kept.
+- **FR-028**: A fetch that cannot reach the server, receives a server error or does not complete in time MUST import the kept copy when there is one, and MUST report the error and how long ago the server last sent or confirmed the copy. Any other refusal, and a document that does not parse, MUST fail as it does without a cache.
+- **FR-029**: `sync_vocabularies` MUST offer `--refresh`, which fetches without the conditional headers or the fallback and keeps what it fetched.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Source**: What the operator points the command at — a filesystem path or an `http`/`https` URL. It resolves to bytes and nothing about it is stored in the database.
 - **Declared vocabulary**: An entry in `CONTROLLED_VOCABULARIES`: the slug a site gives a vocabulary, and the source it is loaded from.
 - **Field vocabulary** (`Vocabulary`): What a concept field names: a vocabulary's URI, with optionally the source it is published at and that source's format.
+- **Vocabulary cache**: The directory named by `CONTROLLED_VOCABULARIES_CACHE_DIR`, holding each document `sync_vocabularies` fetched, under its address. It holds documents, never imported records.
 - **Dry run**: A run performed in full and then abandoned, reporting what it did without keeping any of it.
 - **Import report**: The structured outcome FS-006 defined. This feature reads it and renders it. It adds nothing to it and parses none of its rendered messages.
 

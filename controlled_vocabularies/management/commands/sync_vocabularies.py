@@ -9,6 +9,7 @@ from typing import Any, cast
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils.timesince import timesince
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext_lazy
 
@@ -23,7 +24,7 @@ from controlled_vocabularies.exchange.skos import import_skos
 from controlled_vocabularies.fields import Vocabulary
 from controlled_vocabularies.management.commands.import_skos import DryRun
 from controlled_vocabularies.management.rendering import ReportRenderer
-from controlled_vocabularies.management.sources import SourceResolver
+from controlled_vocabularies.management.sources import SourceCache, SourceResolver
 from controlled_vocabularies.models import ConceptScheme
 
 
@@ -69,7 +70,7 @@ class Command(BaseCommand):
         return parser
 
     def add_arguments(self, parser: Any) -> None:
-        """Add the optional vocabularies and ``--dry-run``."""
+        """Add the optional vocabularies, ``--dry-run`` and ``--refresh``."""
         parser.add_argument(
             "vocabularies",
             nargs="*",
@@ -90,6 +91,18 @@ class Command(BaseCommand):
                 )
             ),
         )
+        parser.add_argument(
+            "--refresh",
+            action="store_true",
+            default=False,
+            help=str(
+                _(
+                    "Download every vocabulary again without consulting the copies "
+                    "kept in CONTROLLED_VOCABULARIES_CACHE_DIR, and keep what is "
+                    "downloaded."
+                )
+            ),
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         """Load each vocabulary in its own transaction and report on each.
@@ -97,6 +110,9 @@ class Command(BaseCommand):
         The declared vocabularies load first. A vocabulary a field names loads after them,
         unless one of them was it.
         """
+        cache_dir = conf.get_cache_dir()
+        self.cache = None if cache_dir is None else SourceCache(cache_dir)
+        self.refresh = options["refresh"]
         declarations = conf.get_declared_vocabularies()
         named = field_vocabularies()
         requested = options["vocabularies"]
@@ -278,6 +294,10 @@ class Command(BaseCommand):
     ) -> ImportReport:
         """Fetch ``source`` when it is an address, and import it.
 
+        A fetch goes through the cache when ``CONTROLLED_VOCABULARIES_CACHE_DIR``
+        names one, and a cached copy imported because the fetch failed is reported on
+        stderr.
+
         Args:
             source: A local path or an http(s) address.
             serialization: The serialization it is in, when named.
@@ -286,9 +306,24 @@ class Command(BaseCommand):
         Returns:
             The import's report.
         """
-        resolver = SourceResolver(source, serialization=serialization)
+        resolver = SourceResolver(
+            source, serialization=serialization, cache=self.cache, refresh=self.refresh
+        )
         try:
             resolved = resolver.resolve()
+            if resolver.fallback is not None:
+                self.stderr.write(
+                    str(
+                        _(
+                            "%(reason)s The copy cached %(age)s ago was imported "
+                            "instead."
+                        )
+                    )
+                    % {
+                        "reason": resolver.fallback.reason,
+                        "age": timesince(resolver.fallback.checked_at, depth=1),
+                    }
+                )
             return import_skos(
                 resolved.path,
                 serialization=resolved.serialization,
