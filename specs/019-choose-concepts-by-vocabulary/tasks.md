@@ -14,13 +14,13 @@ The prototype branch `prototype-vocabulary-inputs` holds working code for every 
 
 ### Group 1
 
-#### T001 — A concept widget can be narrowed to one vocabulary
+- [ ] T001 [US1] A concept widget can be narrowed to one vocabulary
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 `ConceptWidgetValidationMixin` and `ConceptWidgetReferenceMixin` gain `vocabulary = None`. A widget with a vocabulary offers only that vocabulary's concepts the model field accepts, or that vocabulary's concepts when it has no model field. Its search requests carry `vocabulary=`. A widget without one behaves exactly as before (FR-002).
 
-#### T002 — The search endpoint narrows to a vocabulary
+- [ ] T002 [US1] The search endpoint narrows to a vocabulary
 
 **Files**: `controlled_vocabularies/views.py`, `tests/test_views.py`
 
@@ -28,31 +28,31 @@ A `vocabulary` parameter narrows results to that vocabulary, on top of a named f
 
 ### Group 2
 
-#### T003 — The field builds one box per vocabulary
+- [ ] T003 [US1] The field builds one box per vocabulary
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 `ConceptsByVocabularyField(vocabularies, fields=None, **kwargs)` and `ConceptsByVocabularyWidget`, exported from the module. Vocabularies by URI or by an object with `.uri`. One optional `MultiConceptChoiceField` box per vocabulary, its widget narrowed to it, in order. A vocabulary listed twice is refused. Building reads no database (FR-001, FR-013).
 
-#### T004 — Each box is drawn with its vocabulary's name and definition
+- [ ] T004 [US1] Each box is drawn with its vocabulary's name and definition
 
 **Files**: `controlled_vocabularies/forms.py`, `controlled_vocabularies/templates/controlled_vocabularies/widgets/concepts_by_vocabulary.html`, `tests/test_forms_by_vocabulary.py`
 
 The plain template from the plan. Label: the vocabulary's name, else its URI. Help text: `skos:definition`, else `dcterms:description`, in the active language. Help text linked by `aria-describedby`. A vocabulary not in the database draws a box with its URI as label and offers nothing (US1 scenarios 1 to 3 and 8, FR-005, FR-006, FR-011).
 
-#### T005 — A record's concepts are sorted into their boxes and saved back together
+- [ ] T005 [US1] A record's concepts are sorted into their boxes and saved back together
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 On a model form the field finds its model field by name. Drawing sorts the held concepts into boxes. Saving writes every box's choices to the model field, each once. On a plain form, cleaning returns the chosen concepts. An untouched submission reports no change (US1 scenarios 4 to 6, 10, 11, FR-003).
 
-#### T006 — Concepts of an unlisted vocabulary are kept
+- [ ] T006 [US1] Concepts of an unlisted vocabulary are kept
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 A record holding a concept from a vocabulary the field doesn't list still holds it after the form saves (US1 scenario 7, FR-010).
 
-#### T007 — How-to page
+- [ ] T007 [US1] How-to page
 
 **Files**: `docs/how-to/choose-concepts-from-several-vocabularies.md`, `docs/how-to/index.md`
 
@@ -60,13 +60,13 @@ Declaring the field, what is kept, styling the markup. Sections for declaring a 
 
 ### Group 3
 
-#### T008 — W006 warns about a box its model field refuses
+- [ ] T008 [US1] W006 warns about a box its model field refuses
 
 **Files**: `controlled_vocabularies/checks.py`, `controlled_vocabularies/apps.py`, `tests/test_checks.py`, `docs/how-to/choose-concepts-from-several-vocabularies.md`
 
 Warns once per form, field and vocabulary, naming all three, for a model form whose field lists a vocabulary the model field doesn't accept. Silent for an unrestricted model field, a plain form and an accepted vocabulary (US1 scenario 9, FR-012).
 
-#### T009 — The demo's dataset pages
+- [ ] T009 [US1] The demo's dataset pages
 
 **Files**: `demo/models.py`, `demo/migrations/0002_dataset.py`, `demo/forms.py`, `demo/views.py`, `demo/urls.py`, `demo/menus.py`, `demo/templates/demo/dataset_*.html`, `demo/templates/controlled_vocabularies/widgets/concepts_by_vocabulary.html`, `demo/seed/earth_science_disciplines.ttl`, `demo/seed/study_regions.ttl`, `demo/management/commands/seed_demo.py`, `tests/test_demo/`
 
@@ -78,31 +78,31 @@ From the prototype. `seed_demo` loads the two vocabularies and creates the datas
 
 ### Group 1
 
-#### T010 — `fields` declares a box's field, keyed by vocabulary
+- [ ] T010 [US2] `fields` declares a box's field, keyed by vocabulary
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 A declared field replaces the default box, with its widget narrowed to the vocabulary. A key the field doesn't list is refused, and so is a value that isn't a concept field (US2 scenarios 8 to 10, FR-004, FR-013).
 
-#### T011 — A single box takes one concept, and the rest are kept
+- [ ] T011 [US2] A single box takes one concept, and the rest are kept
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 A `ConceptChoiceField` box takes one concept and shows the first the record holds. Every other concept of that vocabulary is kept on save (US2 scenarios 1 and 11, FR-010).
 
-#### T012 — A declared label and help text replace the vocabulary's
+- [ ] T012 [US2] A declared label and help text replace the vocabulary's
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 A declared label replaces the name. A declared help text replaces the definition. The default empty help text shows the definition. `False` or `None` shows none (US2 scenarios 2 to 5, FR-005, FR-006).
 
-#### T013 — A required box is reported by name
+- [ ] T013 [US2] A required box is reported by name
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 A required declared field makes its box required, and the whole field required unless the developer says otherwise. An empty required box with another filled refuses the form with code `box` and the box's label in the error's parameters, or with the field's own `incomplete` message (US2 scenarios 6 and 7, FR-007, FR-008).
 
-#### T014 — Document declaring a box's field
+- [ ] T014 [US2] Document declaring a box's field
 
 **Files**: `docs/how-to/choose-concepts-from-several-vocabularies.md`, `demo/forms.py`
 
@@ -114,19 +114,19 @@ The section on `fields`: how many, label and help text, `help_text=False`, requi
 
 ### Group 1
 
-#### T015 — A box's errors are drawn with the box, not the field
+- [ ] T015 [US3] A box's errors are drawn with the box, not the field
 
 **Files**: `controlled_vocabularies/forms.py`, `controlled_vocabularies/templates/controlled_vocabularies/widgets/concepts_by_vocabulary.html`, `demo/templates/controlled_vocabularies/widgets/concepts_by_vocabulary.html`, `tests/test_forms_by_vocabulary.py`
 
 `ConceptsByVocabularyBoundField`. A box's errors are drawn in `#<id>_error` inside its `[data-vocabulary]`, which gains `data-invalid`. They are absent from the bound field's errors and present in `form.errors`. A whole-field error stays in the bound field's errors. Other boxes keep their values (US3 scenarios 1, 2, 5, 6, FR-009).
 
-#### T016 — A box with errors is marked for assistive technology, and no box blocks the browser
+- [ ] T016 [US3] A box with errors is marked for assistive technology, and no box blocks the browser
 
 **Files**: `controlled_vocabularies/forms.py`, `tests/test_forms_by_vocabulary.py`
 
 `aria-invalid="true"` and `aria-describedby` naming the error list and the help text. No box's select carries `required` (US3 scenarios 3 and 4, FR-009).
 
-#### T017 — Document where errors show
+- [ ] T017 [US3] Document where errors show
 
 **Files**: `docs/how-to/choose-concepts-from-several-vocabularies.md`
 
