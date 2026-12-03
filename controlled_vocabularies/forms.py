@@ -66,8 +66,8 @@ class ConceptWidgetValidationMixin:
     def get_queryset(self):
         """Return the concepts the widget may offer.
 
-        Those the model field's restriction admits, narrowed to ``vocabulary`` when one is
-        set. Without a model field, the concepts of ``vocabulary``, or none.
+        Those the model field's restriction admits, narrowed to ``vocabulary`` when one
+        is set. Without a model field, the concepts of ``vocabulary``, or none.
         """
         # Built from the model field directly: the library's own version reads an ambient request,
         # whose GET carries no `field=` reference on a form POST, so every submission would fail.
@@ -85,7 +85,7 @@ class ConceptWidgetValidationMixin:
 
 
 class ConceptWidgetReferenceMixin:
-    """Name the model field and vocabulary a widget belongs to in every autocomplete request.
+    """Name the model field and vocabulary a widget belongs to in each search request.
 
     Attributes:
         model_field: The model field the widget belongs to, if any.
@@ -96,7 +96,7 @@ class ConceptWidgetReferenceMixin:
     vocabulary = None
 
     def get_autocomplete_params(self) -> str:
-        """Return the ``field=`` reference to the model field, and ``vocabulary=`` when set."""
+        """Return the ``field=`` reference, and ``vocabulary=`` when one is set."""
         params: dict[str, str] = {}
         if self.vocabulary is not None:
             params["vocabulary"] = self.vocabulary

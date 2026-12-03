@@ -104,17 +104,18 @@ class ConceptAutocompleteView(AutocompleteModelView):
 
         Args:
             queryset: The records to narrow.
-            field: The declared field the request names, or ``None`` when it names none.
+            field: The declared field the request names, or ``None`` if it names none.
             vocabulary: The URI of the vocabulary to search.
 
         Returns:
             With a field, the field's restriction narrowed to the vocabulary. With no
-            field, the vocabulary's concepts and never a collection. A ``field`` reference
-            that does not resolve returns nothing.
+            field, the vocabulary's concepts, never a collection. A ``field``
+            reference that does not resolve returns nothing.
         """
         if field is not None:
-            # The mixin is not a RelatedField, so mypy cannot see get_limit_choices_to().
-            queryset = queryset.complex_filter(field.get_limit_choices_to())  # type: ignore[attr-defined]
+            # The mixin is not a RelatedField: mypy cannot see get_limit_choices_to().
+            restriction = field.get_limit_choices_to()  # type: ignore[attr-defined]
+            queryset = queryset.complex_filter(restriction)
         elif self.request.GET.get("field"):
             return queryset.none()
         else:
