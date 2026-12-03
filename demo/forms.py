@@ -2,15 +2,19 @@
 
 from django import forms
 
-from controlled_vocabularies.forms import ConceptsByVocabularyField
+from controlled_vocabularies.forms import ConceptsByVocabularyField, ConceptWidget
 from demo.models import DISCIPLINES, METHODS, REGIONS, Dataset
 
 
 class DatasetForm(forms.ModelForm):
-    """Keywords chosen from a separate box for each of three vocabularies."""
+    """Keywords chosen from a separate box for each of three vocabularies.
+
+    The methods box takes one method; the other two take several.
+    """
 
     keywords = ConceptsByVocabularyField(
         [DISCIPLINES, METHODS, REGIONS],
+        widgets={METHODS: ConceptWidget},
         label="Keywords",
         help_text="Keywords from every vocabulary are saved together.",
     )

@@ -7,6 +7,7 @@ Each guide takes you through one task in a project that already uses the package
 - **[Restrict a field to a collection](restrict-a-field-to-a-collection.md)** — Offer only the members of one collection.
 - **[Restrict a field to a branch](restrict-a-field-to-a-branch.md)** — Offer only one branch of a vocabulary’s hierarchy.
 - **[Choose a concept](choose-a-concept.md)** — The search-as-you-type control in your own forms and on Django admin pages.
+- **[Choose concepts from several vocabularies in one field](choose-concepts-from-several-vocabularies.md)** — A search box per vocabulary, saved to one field.
 - **[Prepare PostgreSQL for concept search](prepare-postgresql-for-concept-search.md)** — The extension and indexes search uses on PostgreSQL.
 - **[Load the vocabularies your site uses](load-the-vocabularies-your-site-uses.md)** — Declare vocabularies and load them all with one command.
 - **[Import a SKOS file from Python](import-a-skos-file-from-python.md)** — Call `import_skos()` yourself.
@@ -24,6 +25,7 @@ attach-several-concepts-to-a-model
 restrict-a-field-to-a-collection
 restrict-a-field-to-a-branch
 choose-a-concept
+choose-concepts-from-several-vocabularies
 prepare-postgresql-for-concept-search
 load-the-vocabularies-your-site-uses
 import-a-skos-file-from-python

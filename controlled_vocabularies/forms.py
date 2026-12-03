@@ -7,6 +7,7 @@ from django import forms
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
 from django.urls import NoReverseMatch
 from django.utils.html import escape
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from django_tomselect.app_settings import AllowedCSSFrameworks, TomSelectConfig
 from django_tomselect.forms import (
@@ -60,29 +61,46 @@ class ConceptWidgetValidationMixin:
     """Limit a widget's queryset to the restriction of its model field."""
 
     model_field = None
+    vocabulary = None
 
     def get_queryset(self):
-        """Return the concepts the model field's restriction admits, or none without a model field."""
+        """Return the concepts the widget may offer.
+
+        Those the model field's restriction admits, narrowed to ``vocabulary`` when one is
+        set. Without a model field, the concepts of ``vocabulary``, or none.
+        """
         # Built from the model field directly: the library's own version reads an ambient request,
         # whose GET carries no `field=` reference on a form POST, so every submission would fail.
-        if self.model_field is None:
+        if self.model_field is not None:
+            queryset = Record.objects.complex_filter(
+                self.model_field.get_limit_choices_to()
+            )
+        elif self.vocabulary is not None:
+            queryset = Record.objects.filter(type=Record.Type.CONCEPT)
+        else:
             return Record.objects.none()
-        return Record.objects.complex_filter(self.model_field.get_limit_choices_to())
+        if self.vocabulary is not None:
+            queryset = queryset.filter(scheme__uri=self.vocabulary)
+        return queryset
 
 
 class ConceptWidgetReferenceMixin:
     """Name the model field a widget belongs to in every autocomplete request it makes."""
 
     model_field = None
+    vocabulary = None
 
     def get_autocomplete_params(self) -> str:
-        """Return the ``field=`` reference to the widget's own model field."""
-        if self.model_field is None:
-            return ""
-        meta = self.model_field.model._meta
-        return urlencode(
-            {"field": f"{meta.app_label}.{meta.model_name}.{self.model_field.name}"}
-        )
+        """Return the ``field=`` reference to the model field, and ``vocabulary=`` when set."""
+        params = {}
+        if self.vocabulary is not None:
+            params["vocabulary"] = self.vocabulary
+        if self.model_field is not None:
+            meta = self.model_field.model._meta
+            params["field"] = (
+                f"{meta.app_label}.{meta.model_name}.{self.model_field.name}"
+            )
+        return urlencode(params)
 
 
 class ConceptWidgetRouteMixin:
@@ -216,54 +234,45 @@ class MultiConceptChoiceField(  # type: ignore[misc]
 # --- Prototype: one search box per vocabulary, saved to one concept field -------------------
 
 
-class VocabularyBoxWidget(MultiConceptWidget):
-    """One box of :class:`ConceptsByVocabularyField`: the concepts of a single vocabulary."""
+class SortedValue(list):
+    """A field's concepts already sorted into one entry per box.
 
-    vocabulary_uri = None
-
-    def get_queryset(self):
-        """Return the concepts of this box's vocabulary the model field also admits."""
-        if self.model_field is not None:
-            queryset = Record.objects.complex_filter(
-                self.model_field.get_limit_choices_to()
-            )
-        else:
-            queryset = Record.objects.filter(type=Record.Type.CONCEPT)
-        return queryset.filter(scheme__uri=self.vocabulary_uri)
-
-    def get_autocomplete_params(self) -> str:
-        """Name the model field, when there is one, and this box's vocabulary."""
-        params = {"vocabulary": self.vocabulary_uri}
-        if self.model_field is not None:
-            meta = self.model_field.model._meta
-            params["field"] = (
-                f"{meta.app_label}.{meta.model_name}.{self.model_field.name}"
-            )
-        return urlencode(params)
+    A box that takes several concepts holds a list of URIs. A box that takes one holds a
+    URI or ``None``.
+    """
 
 
 class ConceptsByVocabularyWidget(forms.MultiWidget):
-    """Draw one labelled search box for each vocabulary a field lists."""
+    """Draw one labelled search box for each vocabulary a field lists.
+
+    The markup is plain and unstyled: a project styles it, or overrides the template.
+    """
 
     template_name = "controlled_vocabularies/widgets/concepts_by_vocabulary.html"
 
-    def __init__(self, vocabulary_uris, attrs=None):
+    def __init__(self, vocabulary_uris, widgets, attrs=None):
         self.vocabulary_uris = tuple(vocabulary_uris)
-        widgets = []
-        for uri in self.vocabulary_uris:
-            widget = VocabularyBoxWidget(config=tomselect_config())
-            widget.vocabulary_uri = uri
-            widgets.append(widget)
         super().__init__(widgets, attrs)
 
+    @property
+    def multiple(self):
+        """Say, box by box, whether the box takes several concepts."""
+        return [
+            isinstance(widget, TomSelectModelMultipleWidget) for widget in self.widgets
+        ]
+
     def decompress(self, value):
-        """Sort a list of concepts into one list of URIs per vocabulary."""
-        return split_by_vocabulary(value, self.vocabulary_uris)
+        """Sort a field's concepts into boxes."""
+        return split_by_vocabulary(value, self.vocabulary_uris, self.multiple)[0]
+
+    def value_from_datadict(self, data, files, name):
+        """Read every box from the submitted data, marked as already sorted."""
+        return SortedValue(super().value_from_datadict(data, files, name))
 
     def get_context(self, name, value, attrs):
-        """Render each box with its own widget and pair it with its vocabulary's name."""
+        """Render each box with its own widget, its vocabulary's name and its definition."""
         context = super().get_context(name, value, attrs)
-        names = vocabulary_names(self.vocabulary_uris)
+        schemes = vocabulary_details(self.vocabulary_uris)
         boxes = []
         for uri, subwidget, widget in zip(
             self.vocabulary_uris,
@@ -271,13 +280,19 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             self.widgets,
             strict=True,
         ):
+            label, help_text = schemes.get(uri, (uri, ""))
+            box_attrs = dict(subwidget["attrs"])
+            box_id = box_attrs.get("id", "")
+            if help_text and box_id:
+                box_attrs["aria-describedby"] = f"{box_id}_helptext"
             boxes.append(
                 {
-                    "label": names.get(uri, uri),
+                    "label": label,
+                    "help_text": help_text,
                     "uri": uri,
-                    "id": subwidget["attrs"].get("id", ""),
+                    "id": box_id,
                     "html": widget.render(
-                        subwidget["name"], subwidget["value"], subwidget["attrs"]
+                        subwidget["name"], subwidget["value"], box_attrs
                     ),
                 }
             )
@@ -285,18 +300,37 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         return context
 
 
-def vocabulary_names(uris):
-    """Return each loaded vocabulary's display name, keyed by URI."""
+def pick_language(entries, default_language=""):
+    """Return the value of the entry in the active language, else the default, else the first."""
+    entries = [entry for entry in entries if "@value" in entry]
+    for language in (get_language() or "", default_language):
+        for entry in entries:
+            if language and entry.get("@language", "").lower() == language.lower():
+                return str(entry["@value"])
+    return str(entries[0]["@value"]) if entries else ""
+
+
+def vocabulary_details(uris):
+    """Return each loaded vocabulary's name and definition, keyed by URI.
+
+    The definition is the vocabulary's ``skos:definition``, else its
+    ``dcterms:description``, in the active language where there is one.
+    """
     from .models import ConceptScheme
 
-    return {
-        scheme.uri: scheme.display_label()
-        for scheme in ConceptScheme.objects.filter(uri__in=uris)
-    }
+    details = {}
+    for scheme in ConceptScheme.objects.filter(uri__in=uris):
+        definition = pick_language(
+            scheme.values("skos:definition"), scheme.default_language
+        ) or pick_language(scheme.values("dcterms:description"), scheme.default_language)
+        details[scheme.uri] = (scheme.display_label(), definition)
+    return details
 
 
 def concept_uris(value):
     """Return the URIs of a list of concepts given as records or as URIs."""
+    if isinstance(value, (Record, str)):
+        value = [value]
     uris = []
     for item in value or ():
         if isinstance(item, Record):
@@ -306,56 +340,108 @@ def concept_uris(value):
     return uris
 
 
-def split_by_vocabulary(value, vocabulary_uris):
-    """Sort concepts into one list of URIs per vocabulary, in ``vocabulary_uris`` order."""
+def split_by_vocabulary(value, vocabulary_uris, multiple):
+    """Sort concepts into boxes, in ``vocabulary_uris`` order.
+
+    Returns:
+        The boxes as a :class:`SortedValue`, and the URIs no box can show: every concept
+        after the first in a box that takes one.
+    """
     uris = concept_uris(value)
     scheme_of = dict(
         Record.objects.filter(uri__in=uris).values_list("uri", "scheme__uri")
     )
-    return [
-        [uri for uri in uris if scheme_of.get(uri) == vocabulary]
-        for vocabulary in vocabulary_uris
-    ]
+    boxes, overflow = SortedValue(), []
+    for vocabulary, takes_several in zip(vocabulary_uris, multiple, strict=True):
+        found = [uri for uri in uris if scheme_of.get(uri) == vocabulary]
+        if takes_several:
+            boxes.append(found)
+        else:
+            boxes.append(found[0] if found else None)
+            overflow.extend(found[1:])
+    return boxes, overflow
+
+
+def box_widget(widget):
+    """Return a fresh widget for one box from a widget class or instance."""
+    if isinstance(widget, type):
+        widget = widget(config=tomselect_config())
+    else:
+        widget = copy.deepcopy(widget)
+    if not isinstance(widget, ConceptWidgetValidationMixin):
+        raise TypeError(
+            f"{type(widget).__name__} is not a concept widget: use ConceptWidget, "
+            "MultiConceptWidget or a subclass of one."
+        )
+    return widget
 
 
 class ConceptsByVocabularyField(forms.MultiValueField):
     """Choose concepts for one concept field from a separate search box per vocabulary.
 
     Declared on a form by hand, never built by a model field. Every box's choices are
-    saved together. A concept the field already holds from a vocabulary the form does
-    not list is kept, because the form never shows it and so cannot have removed it.
+    saved together. A concept the field already holds that no box shows is kept, because
+    the form cannot have removed it: one from a vocabulary the form does not list, or a
+    second one in a box that takes only one.
 
     Args:
         vocabularies: The vocabularies to draw a box for, by URI or
             :class:`~controlled_vocabularies.fields.Vocabulary`, in the order shown.
+        widgets: The widget for a vocabulary's box, as a class or an instance, keyed by
+            the vocabulary's URI. A :class:`ConceptWidget` box takes one concept, a
+            :class:`MultiConceptWidget` box several. A vocabulary not named here gets a
+            ``MultiConceptWidget``.
         **kwargs: Passed to ``MultiValueField``.
+
+    Raises:
+        ValueError: ``widgets`` names a vocabulary ``vocabularies`` does not list.
+        TypeError: A widget is not a concept widget.
     """
 
-    def __init__(self, vocabularies, **kwargs):
+    def __init__(self, vocabularies, widgets=None, **kwargs):
         self.vocabulary_uris = tuple(getattr(v, "uri", v) for v in vocabularies)
+        widgets = {getattr(k, "uri", k): v for k, v in (widgets or {}).items()}
+        unknown = set(widgets) - set(self.vocabulary_uris)
+        if unknown:
+            raise ValueError(
+                f"widgets names vocabularies the field does not list: {sorted(unknown)}"
+            )
         self.model_field = None
         self.kept = []
-        fields = [MultiConceptChoiceField(required=False) for _ in self.vocabulary_uris]
+        box_widgets = []
+        for uri in self.vocabulary_uris:
+            widget = box_widget(widgets.get(uri, MultiConceptWidget))
+            widget.vocabulary = uri
+            box_widgets.append(widget)
+        fields = [
+            MultiConceptChoiceField(required=False)
+            if isinstance(widget, TomSelectModelMultipleWidget)
+            else ConceptChoiceField(required=False)
+            for widget in box_widgets
+        ]
         kwargs.setdefault("required", False)
         super().__init__(
             fields=fields,
-            widget=ConceptsByVocabularyWidget(self.vocabulary_uris),
+            widget=ConceptsByVocabularyWidget(self.vocabulary_uris, box_widgets),
             require_all_fields=False,
             **kwargs,
         )
-        # Each box's field validates against its box's widget, which knows the vocabulary.
+        self.link_boxes()
+
+    def link_boxes(self):
+        """Have each box's field validate against its box's widget, which knows the vocabulary."""
         for field, widget in zip(self.fields, self.widget.widgets, strict=True):
             field.widget = widget
 
     def __deepcopy__(self, memo):
+        """Copy the boxes' widgets with the field, and link the copies to their fields."""
         result = super().__deepcopy__(memo)
         result.widget = copy.deepcopy(self.widget, memo)
-        for field, widget in zip(result.fields, result.widget.widgets, strict=True):
-            field.widget = widget
+        result.link_boxes()
         return result
 
     def get_bound_field(self, form, field_name):
-        """Find the model field this form field saves to and what it already holds."""
+        """Find the model field this form field saves to, and what no box can show."""
         model = getattr(getattr(form, "_meta", None), "model", None)
         self.model_field = None
         if model is not None:
@@ -369,39 +455,40 @@ class ConceptsByVocabularyField(forms.MultiValueField):
                 self.model_field = candidate
         for widget in self.widget.widgets:
             widget.model_field = self.model_field
-        listed = set(self.vocabulary_uris)
         held = concept_uris(form.get_initial_for_field(self, field_name))
-        self.kept = list(
-            Record.objects.filter(uri__in=held).exclude(scheme__uri__in=listed)
+        _, overflow = split_by_vocabulary(
+            held, self.vocabulary_uris, self.widget.multiple
         )
+        self.kept = list(
+            Record.objects.filter(uri__in=held).exclude(
+                scheme__uri__in=self.vocabulary_uris
+            )
+        ) + list(Record.objects.filter(uri__in=overflow))
         return super().get_bound_field(form, field_name)
 
     def prepare_value(self, value):
         """Sort a field's concepts into boxes, unless they already arrive sorted."""
-        if self.is_sorted(value):
+        if isinstance(value, SortedValue):
             return value
-        return split_by_vocabulary(value, self.vocabulary_uris)
-
-    def is_sorted(self, value):
-        """Say whether ``value`` is already one list per box."""
-        return (
-            isinstance(value, (list, tuple))
-            and len(value) == len(self.vocabulary_uris)
-            and all(isinstance(item, (list, tuple)) for item in value)
-        )
+        return self.widget.decompress(value)
 
     def compress(self, data_list):
-        """Join every box's choices with the concepts the form does not show."""
-        chosen = []
-        for queryset in data_list or ():
-            chosen.extend(queryset)
-        return [*self.kept, *chosen]
+        """Join every box's choices with the concepts no box shows."""
+        chosen = list(self.kept)
+        for value in data_list or ():
+            if value is None:
+                continue
+            chosen.extend([value] if isinstance(value, Record) else value)
+        unique = {}
+        for record in chosen:
+            unique.setdefault(record.pk, record)
+        return list(unique.values())
 
     def has_changed(self, initial, data):
         """Compare box by box, after sorting the field's current concepts into boxes."""
-        initial = self.prepare_value(initial)
-        data = self.prepare_value(data or [[] for _ in self.vocabulary_uris])
+        before = self.prepare_value(initial)
+        after = self.prepare_value(data) if data is not None else self.prepare_value([])
         return any(
-            set(map(str, before or [])) != set(map(str, after or []))
-            for before, after in zip(initial, data, strict=True)
+            set(concept_uris(old)) != set(concept_uris(new))
+            for old, new in zip(before, after, strict=True)
         )

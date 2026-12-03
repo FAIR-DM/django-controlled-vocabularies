@@ -1,19 +1,13 @@
 {% comment %}
-  Prototype: one labelled search box per vocabulary, stacked. Plain markup rather than Cotton
-  components, because a widget renders through the form renderer, which may not load Cotton.
+  One labelled search box per vocabulary, with the vocabulary's definition under it.
+  Unstyled on purpose: a project styles this markup, or overrides the template at the same path.
 {% endcomment %}
-{# Prototype only: django-mvp-forms leaves django-tomselect's Bootstrap-only "visually-hidden" #}
-{# status line visible (django-mvp/django-mvp-forms issue 285). Hidden here until that is fixed. #}
-{# Prototype only: the daisyUI "select" class on each box clips everything inside it, the open #}
-{# dropdown included. django-mvp-forms lifts that clip only in the stylesheet of its own widget. #}
-<style>[data-concepts-by-vocabulary] .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-[data-concepts-by-vocabulary] .ts-wrapper{overflow:visible}
-[data-concepts-by-vocabulary] .ts-wrapper.dropdown-active{z-index:50}</style>
-<div class="flex flex-col gap-3 w-full" data-concepts-by-vocabulary>
+<div data-concepts-by-vocabulary>
   {% for box in widget.boxes %}
-    <div class="flex flex-col gap-1">
-      <label class="label text-sm" for="{{ box.id }}">{{ box.label }}</label>
+    <div data-vocabulary="{{ box.uri }}">
+      <label for="{{ box.id }}">{{ box.label }}</label>
       {{ box.html }}
+      {% if box.help_text %}<div id="{{ box.id }}_helptext">{{ box.help_text }}</div>{% endif %}
     </div>
   {% endfor %}
 </div>
