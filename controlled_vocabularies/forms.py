@@ -329,8 +329,25 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         """Read every box from the submitted data, marked as already sorted."""
         return SortedValue(super().value_from_datadict(data, files, name))
 
+    @staticmethod
+    def box_help_text(widget, scheme):
+        """Return the help text a box shows.
+
+        Args:
+            widget: The box's widget, which carries the declared ``box_help_text``.
+            scheme: The box's vocabulary, or ``None`` when it is not loaded.
+
+        Returns:
+            The declared help text. When that is empty, the vocabulary's definition. When
+            it is ``False`` or ``None``, nothing.
+        """
+        declared = getattr(widget, "box_help_text", "")
+        if declared is False or declared is None:
+            return ""
+        return declared or (scheme.definition() if scheme else "")
+
     def get_context(self, name, value, attrs):
-        """Draw each box with its widget, its vocabulary's name and its definition."""
+        """Draw each box with its widget, its label and its help text."""
         context = super().get_context(name, value, attrs)
         schemes = {
             scheme.uri: scheme
@@ -346,12 +363,14 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             scheme = schemes.get(uri)
             box_attrs = dict(subwidget["attrs"])
             box_id = box_attrs.get("id", "")
-            help_text = scheme.definition() if scheme else ""
+            help_text = self.box_help_text(widget, scheme)
             if help_text and box_id:
                 box_attrs["aria-describedby"] = f"{box_id}_helptext"
             boxes.append(
                 {
-                    "label": (scheme.display_label() if scheme else "") or uri,
+                    "label": getattr(widget, "box_label", None)
+                    or (scheme.display_label() if scheme else "")
+                    or uri,
                     "help_text": help_text,
                     "uri": uri,
                     "id": box_id,
@@ -439,9 +458,11 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         return copy.deepcopy(field)
 
     def link_boxes(self):
-        """Pair each box's field with the widget the field's widget holds for it."""
+        """Pair each box's field with its widget, and hand the widget the box's text."""
         for box, widget in zip(self.fields, self.widget.widgets, strict=True):
             box.widget = widget
+            widget.box_label = box.label
+            widget.box_help_text = box.help_text
 
     def __deepcopy__(self, memo):
         """Copy the field, and pair the copied boxes with the copied widgets."""

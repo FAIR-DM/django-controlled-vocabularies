@@ -598,6 +598,49 @@ class TestConceptsByVocabularyFieldDrawing:
         assert ">Rock type</label>" in boxes[rocks.uri]
         assert "Kinds of rock." in boxes[rocks.uri]
 
+    def draw_declared(self, scheme, **declared):
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                [scheme.uri],
+                fields={
+                    scheme.uri: MultiConceptChoiceField(required=False, **declared)
+                },
+            )
+
+        return self.boxes(str(Form()["keywords"]))[scheme.uri]
+
+    def test_a_declared_label_replaces_the_vocabularys_name(self):
+        scheme = self.scheme("Rock type")
+
+        box = self.draw_declared(scheme, label="Main rock")
+
+        assert ">Main rock</label>" in box
+        assert "Rock type" not in box
+
+    def test_a_declared_help_text_replaces_the_definition(self):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        box = self.draw_declared(scheme, help_text="Pick the main one.")
+
+        assert "Pick the main one." in box
+        assert "Kinds of rock." not in box
+        assert 'aria-describedby="id_keywords_0_helptext"' in box
+
+    def test_the_default_empty_help_text_shows_the_definition(self):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        assert "Kinds of rock." in self.draw_declared(scheme)
+
+    @pytest.mark.parametrize("none", [False, None])
+    def test_help_text_false_or_none_shows_no_help_text(self, none):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        box = self.draw_declared(scheme, help_text=none)
+
+        assert "Kinds of rock." not in box
+        assert "helptext" not in box
+        assert "aria-describedby" not in box
+
     def test_the_help_text_is_linked_to_the_box_by_aria_describedby(self):
         scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
 
