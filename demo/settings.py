@@ -50,12 +50,16 @@ INSTALLED_APPS = [
     "django_cotton",
     "easy_icons",
     "flex_menu",
+    # django-mvp stores each person's preferences on the user model.
+    "object_preferences",
     # "daisy_cotton" below "mvp": both ship an icon component, and the first app to declare a
     # template path wins.
     "mvp",
     # Serves docs/ as the demo's own pages, from the build `manage.py build_docs` writes.
     "mvp_sphinx",
     "daisy_cotton",
+    # Stacks the layout, card and dialog parts django-mvp draws with; below daisy_cotton.
+    "mvp_layout",
     "crispy_forms",
     # Ahead of django_tomselect, so mvp_forms' template for its widget is the one found.
     "mvp_forms",
@@ -89,6 +93,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Below the authentication middleware, as django-mvp requires.
+    "mvp.middleware.PreferencesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # django-tomselect builds the concept search control's context from a thread-local request,
@@ -97,6 +103,8 @@ MIDDLEWARE = [
     "django_tomselect.middleware.TomSelectMiddleware",
     "django_browser_reload.middleware.BrowserReloadMiddleware",
 ]
+
+AUTH_USER_MODEL = "demo.User"
 
 TEMPLATES = [
     {
@@ -150,7 +158,7 @@ EASY_ICONS = {
 # ValueError at render time without these renderers configured (README.md).
 FLEX_MENUS = {
     "renderers": {
-        "sidebar": "mvp.renderers.SidebarRenderer",
+        "sidebar": "mvp_sphinx.renderers.SidebarRenderer",
         "dock": "mvp.renderers.MobileFooterNavRenderer",
     },
 }

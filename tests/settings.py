@@ -7,10 +7,15 @@ INSTALLED_APPS = [
     "django_cotton",
     "easy_icons",
     "flex_menu",
+    # django-mvp stores each person's preferences on the user model.
+    "object_preferences",
+    "tests.accounts",
     # ``daisy_cotton`` below ``mvp``: both ship an icon component, and the first app to
     # declare a template path wins.
     "mvp",
     "daisy_cotton",
+    # Stacks the layout, card and dialog parts django-mvp draws with; below daisy_cotton.
+    "mvp_layout",
     "crispy_forms",
     "mvp_forms",
     "django_filters",
@@ -32,6 +37,14 @@ TEMPLATES[0]["OPTIONS"]["context_processors"] = [
 ]
 
 ROOT_URLCONF = "tests.urls"
+
+AUTH_USER_MODEL = "accounts.User"
+
+# Below the authentication middleware, as django-mvp requires.
+MIDDLEWARE = [
+    *MIDDLEWARE,
+    "mvp.middleware.PreferencesMiddleware",
+]
 
 # Without a "default" renderer, any page using <c-icon> (mvp's base template does)
 # raises ImproperlyConfigured.

@@ -1,6 +1,6 @@
 """Management command that reloads the demo's seed vocabularies and sign-in accounts."""
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
@@ -74,7 +74,7 @@ ACCOUNTS = {
 def seed_accounts():
     """Create or reset the standard sign-in accounts."""
     for username, spec in ACCOUNTS.items():
-        user, _ = User.objects.get_or_create(username=username)
+        user, _ = get_user_model().objects.get_or_create(username=username)
         user.email = f"{username}@example.com"
         user.is_staff = spec.get("is_staff", False)
         user.is_superuser = spec.get("is_superuser", False)
