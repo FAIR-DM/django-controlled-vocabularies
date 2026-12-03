@@ -24,3 +24,11 @@ The search widget hides the `<select>` it fills. A browser refuses to submit a f
 - `kept` is worked out at clean time, so drawing a form runs no extra query.
 - The definition is read through the existing reading-language helper.
 - W006 sees only forms imported by the time checks run. FR-012 doesn't say so. It is a limit of what a check can read, not a change to what the field does, so it is documented in the how-to rather than put back to the maintainer.
+
+## D-T002: The test that ignored `vocabulary=` beside a field is rewritten
+
+**Decision:** `TestConceptAutocompleteRestrictionFromDeclaration::test_the_request_naming_a_different_vocabulary_directly_is_ignored` becomes `test_a_vocabulary_the_field_does_not_declare_never_widens_it`. The same request (a field declared for rock types, a mineral vocabulary named) now returns nothing, not the rock concept.
+
+**Why:** FR-014 and ADR 0029 make the endpoint read `vocabulary=` on top of a named field's restriction. The old assertion said the endpoint never reads it, which no longer holds. Its point, that a request can't reach concepts outside the declaration, still holds and is what the rewritten test asserts.
+
+**Revisit if:** the endpoint ever lets a request name a vocabulary in place of a field's restriction, not inside it.

@@ -267,8 +267,8 @@ class TestConceptAutocompleteRestrictionFromDeclaration:
 
         assert result_uris(response) == [rock_concept.uri]
 
-    def test_the_request_naming_a_different_vocabulary_directly_is_ignored(self):
-        rock_concept = RecordFactory(
+    def test_a_vocabulary_the_field_does_not_declare_never_widens_it(self):
+        RecordFactory(
             scheme=ConceptSchemeFactory(name="Rock type"), label="Granite rock"
         )
         mineral_scheme = ConceptSchemeFactory(name="Mineral")
@@ -279,13 +279,13 @@ class TestConceptAutocompleteRestrictionFromDeclaration:
             {
                 "q": "Granite",
                 "field": field_reference(Specimen, "rock_type"),
-                # A parameter the endpoint never reads: the restriction comes
-                # from the declaration alone.
-                "vocabulary": mineral_scheme.slug,
+                # The vocabulary narrows the declaration's restriction and never
+                # replaces it, so a vocabulary outside the declaration finds nothing.
+                "vocabulary": mineral_scheme.uri,
             },
         )
 
-        assert result_uris(response) == [rock_concept.uri]
+        assert result_uris(response) == []
 
     def test_a_field_declared_against_several_vocabularies_returns_exactly_those(self):
         rock_concept = RecordFactory(
