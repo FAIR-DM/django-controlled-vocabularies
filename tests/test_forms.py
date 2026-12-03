@@ -393,6 +393,35 @@ class TestTheControlIsActuallyInstantiated:
 
 
 @pytest.mark.django_db
+# The search box hides the select, so a required attribute would let the browser
+# block the submit while pointing at a control nobody can see.
+class TestARequiredConceptFieldLeavesTheCheckToTheForm:
+    @pytest.mark.parametrize(
+        "field_class", [ConceptChoiceField, MultiConceptChoiceField]
+    )
+    def test_the_control_asks_the_browser_for_nothing(self, field_class):
+        form_class = type("RequiredForm", (forms.Form,), {"concept": field_class()})
+
+        rendered = rendered_under_an_ambient_request(
+            lambda: str(form_class()["concept"])
+        )
+
+        select = rendered[rendered.index("<select") :].split(">", 1)[0]
+        assert " required" not in select
+        assert 'aria-required="true"' in select
+
+    @pytest.mark.parametrize(
+        "field_class", [ConceptChoiceField, MultiConceptChoiceField]
+    )
+    def test_an_empty_submission_is_the_forms_own_required_error(self, field_class):
+        form_class = type("RequiredForm", (forms.Form,), {"concept": field_class()})
+
+        form = form_class(data={})
+
+        assert [e.code for e in form["concept"].errors.as_data()] == ["required"]
+
+
+@pytest.mark.django_db
 # ConceptWidgetDisplayMixin widens get_queryset() for one library call. Without the
 # restore the widget would validate later submissions against every concept.
 class TestDisplayingAnAttachedConceptLeavesValidationNarrow:

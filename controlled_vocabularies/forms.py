@@ -160,6 +160,21 @@ class ConceptWidget(
 ):
     """The control :class:`ConceptChoiceField` renders."""
 
+    def use_required_attribute(self, initial):
+        """Leave ``required`` off the select, as the per-vocabulary boxes do.
+
+        The search box hides the select, so the browser's own check would stop the
+        form pointing at a control nobody can see. The form reports an empty required
+        field instead.
+
+        Args:
+            initial: The field's initial value, which the answer does not depend on.
+
+        Returns:
+            ``False``.
+        """
+        return False
+
     # Initialises the control in an inline row added by "Add another", which django-tomselect misses (FS-011).
     class Media:
         js = ["controlled_vocabularies/js/concept-inline.js"]
@@ -173,6 +188,21 @@ class MultiConceptWidget(
     TomSelectModelMultipleWidget,
 ):
     """The control :class:`MultiConceptChoiceField` renders."""
+
+    def use_required_attribute(self, initial):
+        """Leave ``required`` off the select, as the per-vocabulary boxes do.
+
+        The search box hides the select, so the browser's own check would stop the
+        form pointing at a control nobody can see. The form reports an empty required
+        field instead.
+
+        Args:
+            initial: The field's initial value, which the answer does not depend on.
+
+        Returns:
+            ``False``.
+        """
+        return False
 
     class Media:
         js = ["controlled_vocabularies/js/concept-inline.js"]
