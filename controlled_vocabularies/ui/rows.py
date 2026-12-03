@@ -9,12 +9,8 @@ from django.urls import reverse
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
 
-from controlled_vocabularies.models import (
-    ConceptScheme,
-    Link,
-    Record,
-    entries_in_reading_language,
-)
+from controlled_vocabularies._language import entries_in_reading_language
+from controlled_vocabularies.models import ConceptScheme, Link, Record
 from controlled_vocabularies.predicates import (
     PREDICATE_ORDER,
     TRANSLATED_PREDICATES,
