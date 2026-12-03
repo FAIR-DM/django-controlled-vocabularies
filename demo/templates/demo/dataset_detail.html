@@ -9,7 +9,7 @@
             {% for concept in concepts %}{{ concept.display_label }}{% if not forloop.last %}, {% endif %}{% endfor %}
           </c-mvp.data-field>
         {% empty %}
-          <p class="text-base-content/70">No keywords yet.</p>
+          <p>—</p>
         {% endfor %}
       </dl>
     </c-card.body>
@@ -21,7 +21,7 @@
       </c-slot>
     </c-card.header>
     <c-card.body>
-      {% for concept in methods %}{{ concept.display_label }}{% if not forloop.last %}, {% endif %}{% empty %}<p class="text-base-content/70">No methods yet.</p>{% endfor %}
+      {% for concept in methods %}{{ concept.display_label }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
     </c-card.body>
   </c-card>
 {% endblock page.content %}
