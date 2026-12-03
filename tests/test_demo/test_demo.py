@@ -69,7 +69,7 @@ from controlled_vocabularies.models import ConceptScheme
 call_command(Command())
 
 authored = ConceptScheme.objects.get(pref_label="Data Collection Methods")
-imported = ConceptScheme.objects.exclude(pk=authored.pk).get()
+imported = ConceptScheme.objects.get(pref_label="DCMI Type Vocabulary")
 
 assert authored.uri.startswith(settings.CONTROLLED_VOCABULARIES_BASE_URI), authored.uri
 assert not imported.uri.startswith(settings.CONTROLLED_VOCABULARIES_BASE_URI), imported.uri

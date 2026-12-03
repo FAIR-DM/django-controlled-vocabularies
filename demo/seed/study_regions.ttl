@@ -1,0 +1,20 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+# Seed for the dataset pages' keyword boxes: places a dataset was collected in.
+
+<http://example.org/study-regions/>
+    a skos:ConceptScheme ;
+    skos:prefLabel "Study Regions"@en ;
+    dcterms:description "Named regions a geoscience dataset was collected in."@en .
+
+<http://example.org/study-regions/north-sea> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "North Sea"@en .
+<http://example.org/study-regions/alps> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Alps"@en .
+<http://example.org/study-regions/rhine-graben> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Upper Rhine Graben"@en .
+<http://example.org/study-regions/iceland> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Iceland"@en .
+<http://example.org/study-regions/east-african-rift> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "East African Rift"@en .
+<http://example.org/study-regions/andes> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Andes"@en .
+<http://example.org/study-regions/tibetan-plateau> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Tibetan Plateau"@en .
+<http://example.org/study-regions/baltic-shield> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Baltic Shield"@en .
+<http://example.org/study-regions/gulf-of-mexico> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Gulf of Mexico"@en .
+<http://example.org/study-regions/great-basin> a skos:Concept ; skos:inScheme <http://example.org/study-regions/> ; skos:topConceptOf <http://example.org/study-regions/> ; skos:prefLabel "Great Basin"@en .
