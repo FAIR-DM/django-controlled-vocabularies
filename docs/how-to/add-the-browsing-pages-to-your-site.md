@@ -23,10 +23,12 @@ INSTALLED_APPS = [
     "django_cotton",
     "easy_icons",
     "flex_menu",
+    "object_preferences",  # django-mvp stores each person's preferences on the user model
     # "daisy_cotton" below "mvp": both ship an icon component, and the first app to declare a
     # template path wins.
     "mvp",
     "daisy_cotton",
+    "mvp_layout",  # below "daisy_cotton"
     "crispy_forms",
     "mvp_forms",
     "django_filters",
@@ -41,6 +43,20 @@ CRISPY_TEMPLATE_PACK = "daisyui"
 CRISPY_ALLOWED_TEMPLATE_PACKS = ["daisyui"]
 
 TEMPLATES[0]["OPTIONS"]["context_processors"] += ["mvp.context_processors.mvp_config"]
+
+# django-mvp reads each person's preferences through this middleware, listed below
+# AuthenticationMiddleware.
+MIDDLEWARE += ["mvp.middleware.PreferencesMiddleware"]
+
+# django-mvp needs a user model that carries its preferences field:
+#
+#     from django.contrib.auth.models import AbstractUser
+#     from mvp.models import PreferencesMixin
+#
+#     class User(PreferencesMixin, AbstractUser):
+#         pass
+#
+AUTH_USER_MODEL = "accounts.User"
 
 # django-mvp's base template renders icons through django-easy-icons and its own sidebar and
 # mobile-dock chrome through django-flex-menus; both raise at render time without these.

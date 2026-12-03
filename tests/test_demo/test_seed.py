@@ -1,7 +1,7 @@
 """Tests for the demo project's ``seed_demo`` command."""
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.urls import reverse
 
@@ -129,33 +129,33 @@ class TestSeedDemoAccounts:
         run_seed_demo()
 
         for username in ("regular.user", "staff.user", "super.user"):
-            assert User.objects.filter(username=username).exists()
+            assert get_user_model().objects.filter(username=username).exists()
             # The demo's published password.
             assert client.login(username=username, password="password")  # noqa: S106
 
     def test_the_regular_user_holds_no_permission_and_is_not_staff(self):
         run_seed_demo()
 
-        regular = User.objects.get(username="regular.user")
+        regular = get_user_model().objects.get(username="regular.user")
         assert not regular.get_all_permissions()
         assert not regular.is_staff
 
     def test_the_staff_user_may_sign_in_to_the_admin_without_being_a_superuser(self):
         run_seed_demo()
 
-        staff = User.objects.get(username="staff.user")
+        staff = get_user_model().objects.get(username="staff.user")
         assert staff.is_staff
         assert not staff.is_superuser
 
     def test_the_super_user_is_a_superuser(self):
         run_seed_demo()
 
-        assert User.objects.get(username="super.user").is_superuser
+        assert get_user_model().objects.get(username="super.user").is_superuser
 
     def test_a_second_run_resets_an_account_that_was_changed(self):
         run_seed_demo()
-        User.objects.filter(username="regular.user").update(is_staff=True)
+        get_user_model().objects.filter(username="regular.user").update(is_staff=True)
 
         run_seed_demo()
 
-        assert not User.objects.get(username="regular.user").is_staff
+        assert not get_user_model().objects.get(username="regular.user").is_staff
