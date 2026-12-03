@@ -31,8 +31,6 @@ Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabular
 - A demo Dataset model with a generic `keywords` field and a `methods` field restricted to one vocabulary. It has list, detail, create and edit pages, and a methods page that makes the W006 mistake on purpose.
 - Two small demo vocabularies: earth science disciplines and study regions.
 
-Details: `PROTOTYPE.md` on the branch.
-
 ## Decided on my own
 
 - A box offers only the concepts its model field also accepts, so a box for a vocabulary the model field refuses is empty rather than failing on save.
@@ -45,7 +43,7 @@ Details: `PROTOTYPE.md` on the branch.
 ## Faked or skipped
 
 - No tests and no review.
-- Styling belongs to the project, not this package. The demo's own template override hides the clipped results and the status line problem until django-mvp-forms styles these widgets: https://github.com/django-mvp/django-mvp-forms/issues/286 and https://github.com/django-mvp/django-mvp-forms/issues/285.
+- Styling belongs to the project, not this package. The demo's own template override works round the clipped results and the visible status line until django-mvp-forms styles these widgets: https://github.com/django-mvp/django-mvp-forms/issues/286 and https://github.com/django-mvp/django-mvp-forms/issues/285.
 - The check can't see forms the URL configuration never imports.
 - Lint is not clean (missing docstrings on the demo views).
 
