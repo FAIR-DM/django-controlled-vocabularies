@@ -57,6 +57,11 @@ uses the same classes. The control submits each chosen concept's URI.
 The control needs a browser running JavaScript. Without it, both fields still work as an ordinary
 required-relation form field; only the search-as-you-type behaviour is unavailable.
 
+Neither widget draws a `required` attribute on its select. The search box hides the select, so the
+browser's own check would refuse the form while pointing at a control nobody can see. A required
+field left empty is reported by the form's own `required` error when the form is submitted, and the
+select still carries `aria-required="true"` for assistive technology.
+
 ## Searching a large vocabulary
 
 A search matches its text anywhere in a label, ignoring case, in the control and on a

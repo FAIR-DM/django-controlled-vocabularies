@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- **A required concept field no longer blocks the form with no message.** `ConceptWidget` and
+  `MultiConceptWidget` draw no `required` attribute, the same as the boxes of
+  `ConceptsByVocabularyField`. The search box hides the select, so the browser refused to send
+  the form while pointing at a control nobody could see. An empty required field is now reported
+  by the form's own error when the form is submitted.
+
 ## [v0.4.0] - 2026-12-03
 
 ### Added
