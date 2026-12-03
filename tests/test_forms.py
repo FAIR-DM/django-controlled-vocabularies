@@ -20,6 +20,7 @@ from controlled_vocabularies import forms as forms_module
 from controlled_vocabularies.forms import (
     ConceptChoiceField,
     ConceptsByVocabularyField,
+    ConceptWidget,
     MultiConceptChoiceField,
 )
 from tests.factories import (
@@ -513,6 +514,24 @@ class TestConceptsByVocabularyFieldBuilding:
         assert field.fields[0].widget.vocabulary == self.rocks
         assert declared.widget.vocabulary is None
         assert field.required is True
+
+    def test_a_declared_fields_widget_that_is_not_a_concept_widget_is_left_alone(self):
+        class OtherWidget(forms.Select):
+            """Stands in for a widget that is not one of the package's own."""
+
+        declared = ConceptChoiceField(widget=OtherWidget)
+        field = ConceptsByVocabularyField([self.rocks], fields={ROCK_TYPE: declared})
+
+        assert not hasattr(field.fields[0].widget, "vocabulary")
+
+    def test_a_subclass_of_a_concept_widget_is_narrowed(self):
+        class OwnWidget(ConceptWidget):
+            """A project's own concept widget."""
+
+        declared = ConceptChoiceField(widget=OwnWidget)
+        field = ConceptsByVocabularyField([self.rocks], fields={ROCK_TYPE: declared})
+
+        assert field.fields[0].widget.vocabulary == self.rocks
 
     def test_a_declared_field_for_an_unlisted_vocabulary_is_refused(self):
         with pytest.raises(ValueError, match="does not list"):

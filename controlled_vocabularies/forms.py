@@ -375,7 +375,9 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             ``uri``, in the order shown.
         fields: The form field for a vocabulary's box, keyed by the vocabulary's URI or
             by anything with a ``uri``. A vocabulary not named here gets an optional
-            :class:`MultiConceptChoiceField`.
+            :class:`MultiConceptChoiceField`. A field's widget is narrowed to its
+            vocabulary only when it is one of the package's concept widgets or a
+            subclass of one; any other widget is left as declared.
         **kwargs: Passed to ``MultiValueField``. ``required`` defaults to whether any
             box is required.
 
@@ -401,7 +403,8 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         self.kept = []
         boxes = [self.box_field(fields.get(uri)) for uri in self.vocabulary_uris]
         for uri, box in zip(self.vocabulary_uris, boxes, strict=True):
-            box.widget.vocabulary = uri
+            if isinstance(box.widget, ConceptWidgetValidationMixin):
+                box.widget.vocabulary = uri
         kwargs.setdefault("required", any(box.required for box in boxes))
         super().__init__(
             fields=boxes,
