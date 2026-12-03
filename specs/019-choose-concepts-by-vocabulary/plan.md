@@ -8,7 +8,7 @@ A new form field, `ConceptsByVocabularyField`, built on Django's `MultiValueFiel
 
 ## Technical context
 
-Python 3.12+, Django 5.2 to 6.1, django-tomselect for the search boxes, pytest with pytest-django. No new dependency. One demo migration, none in the package.
+Python 3.11+, Django 5.2 to 6.1, django-tomselect for the search boxes, pytest with pytest-django. No new dependency. One demo migration, none in the package.
 
 ## Constitution check
 
@@ -23,17 +23,19 @@ Python 3.12+, Django 5.2 to 6.1, django-tomselect for the search boxes, pytest w
 
 - `ConceptWidgetValidationMixin` gains `vocabulary = None`. `get_queryset()`: with a model field, its restriction, narrowed by `scheme__uri=vocabulary` when set. With no model field but a vocabulary, the concepts of that vocabulary. With neither, none (unchanged).
 - `ConceptWidgetReferenceMixin.get_autocomplete_params()` adds `vocabulary=` when set, alongside `field=`.
-- `ConceptAutocompleteView.hook_queryset`: with a `vocabulary` parameter, narrow to it, on top of the declared field's restriction when one is named. A `field` reference that resolves to nothing still returns nothing. Vocabularies are public, so a vocabulary parameter alone reveals nothing the vocabulary pages don't.
+- `ConceptAutocompleteView.hook_queryset`: with a `vocabulary` parameter, narrow to it, on top of the declared field's restriction when one is named. A `field` reference that resolves to nothing still returns nothing. With no field named, the request itself picks which vocabulary is searched. That departs from ADR 0008's rule that a search is never scoped from the request's own values, so a new ADR records it: a box on a plain form has no model field to name, vocabularies are already public through their pages, and including the search route remains the lever a project uses to expose it.
 
 ### The field (`forms.py`)
 
 - `ConceptsByVocabularyField(vocabularies, fields=None, **kwargs)`. Vocabularies by URI or by anything with a `.uri`. Refuses (`ValueError`) a vocabulary listed twice and a `fields` key not listed. Refuses (`TypeError`) a `fields` value that isn't a concept field. Each box's field is a deep copy of the one given, or `MultiConceptChoiceField(required=False)`. Its widget's `vocabulary` is set. `required` defaults to any box being required. `require_all_fields=False`. Reads no database when built.
 - `link_boxes()` pairs each box field with the matching widget in the `MultiWidget` and copies `label` and `help_text` onto the widget as `box_label` and `box_help_text`. Called in `__init__` and in `__deepcopy__`, since a form deep-copies its fields.
-- `get_bound_field(form, name)`: finds the model field of the same name on a model form, when it is a concept field, and gives it to every box widget. Works out `kept`: the held concepts no box shows (unlisted vocabularies, and every one after the first in a single box). Returns a `ConceptsByVocabularyBoundField`.
+- `get_bound_field(form, name)`: finds the model field of the same name on a model form, when it is a concept field, and gives it to every box widget. Returns a `ConceptsByVocabularyBoundField`.
+- `_clean_bound_field(bf)`: works out `kept` from `bf.initial`, at clean time only: the held concepts no box shows (unlisted vocabularies, and every one after the first in a single box). Drawing a form runs no query for it.
+- Disabled: `clean` decompresses the value unless it is already a `SortedValue`, and `has_changed` is `False` when the field is disabled.
 - `prepare_value` sorts concepts into boxes (`split_by_vocabulary`), unless already sorted. A `SortedValue` (a `list` subclass) marks data read from a submission as already sorted.
 - `compress` merges every box's records with `kept`, each once by primary key.
 - `has_changed` compares box by box after sorting the initial value.
-- `clean` follows `MultiValueField.clean` box by box. An empty required box raises `ValidationError(code="box")` with the declared field's own `incomplete` message, or "Choose a concept in %(box)s." with `params={"box": label}` when the field kept the generic one. A box's own clean errors are re-raised with code `box`. Each box's messages are stored on its widget as `box_errors`, cleared at the start of each clean. Errors about the whole field keep their own codes.
+- `clean` follows `MultiValueField.clean` box by box. An empty required box raises `ValidationError(code="box")` with the declared field's own `incomplete` message, or the lazy translation "Choose a concept in %(box)s." with `params={"box": label}`, left unformatted when the field kept the generic one. A box's own clean errors are re-raised with code `box`. Each box's messages are stored on its widget as `box_errors`, cleared at the start of each clean. Errors about the whole field keep their own codes.
 
 ### Box errors (`forms.py`)
 
@@ -43,8 +45,10 @@ Python 3.12+, Django 5.2 to 6.1, django-tomselect for the search boxes, pytest w
 
 - `ConceptsByVocabularyWidget(vocabulary_uris, widgets)`: `multiple` (per box, whether it takes several), `use_required_attribute()` returns `False`, `decompress`, `value_from_datadict` returning a `SortedValue`, and `get_context` building `widget.boxes`: label, help text, uri, id, errors and the box's rendered html.
 - Label: `box_label`, else the vocabulary's `display_label()`, else its URI.
-- Help text: `box_help_text` of `False` or `None` means none. Otherwise `box_help_text`, or when it is empty, the definition: `skos:definition`, else `dcterms:description`, in the active language, else the vocabulary's default language, else the first. Vocabulary names and definitions are read in one query per render.
-- A box with errors gets `aria-invalid="true"`. `aria-describedby` names `<id>_error` and `<id>_helptext` for those present.
+- Help text: `box_help_text` of `False` or `None` means none. Otherwise `box_help_text`, or when it is empty, the definition: `skos:definition`, else `dcterms:description`, picked by the reading language through the existing `PropertyRows.in_reading_language` (`ui/rows.py`), exposed as a `ConceptScheme.definition()` method beside `display_label()`. Vocabulary names and definitions are read in one query per render. Help text and names are imported text and render escaped.
+- The sorting and box-building helpers are methods of the field or widget, not module functions.
+- A box with errors gets `aria-invalid="true"`. `aria-describedby` names `<id>_error` and `<id>_helptext` for those present. Tom Select hides the select and copies only `aria-label` to the control a person uses, so a few lines of script in the field widget's `Media`, beside `controlled_vocabularies/js/concept-inline.js`, copy both attributes onto each box's Tom Select control once it starts. Checked in a real browser.
+- A declared field's own widget is narrowed only when it is one of the package's concept widgets or a subclass. Documented.
 - Template `controlled_vocabularies/widgets/concepts_by_vocabulary.html`: a `div[data-concepts-by-vocabulary]` holding per box a `div[data-vocabulary=uri]` (with `data-invalid` when it has errors), a `label`, the box, `ul#<id>_error` and `div#<id>_helptext`. No classes, no styles.
 
 ### The check (`checks.py`, `apps.py`)
@@ -60,7 +64,17 @@ Python 3.12+, Django 5.2 to 6.1, django-tomselect for the search boxes, pytest w
 ### Docs
 
 - How-to `docs/how-to/choose-concepts-from-several-vocabularies.md` from the prototype, listed in the how-to index.
-- W006 added wherever the reference lists the checks.
+- W006 documented in the how-to page, as W001 to W005 are in theirs.
+- README points at the how-to. CHANGELOG `Unreleased: Added` entry.
+- The how-to's example is the demo's dataset form as written in `demo/forms.py`, so the demo's save test demonstrates SC-004.
+- The styling section warns that box help text can be imported text and must not be marked safe in an override.
+- ADR for searching by vocabulary with no field named, superseding the one sentence of ADR 0008 it changes.
+
+## Complexity tracking
+
+- `SortedValue`: tells submitted, already-sorted data from a record's value, which `prepare_value` must sort.
+- `ConceptsByVocabularyBoundField`: the only seam Django offers for filtering one field's displayed errors.
+- The form-class walk in W006: Django keeps no registry of forms.
 
 ## Project structure
 
@@ -71,10 +85,10 @@ demo/models.py, migrations/0002_dataset.py, forms.py, views.py, urls.py, menus.p
 demo/management/commands/seed_demo.py, demo/seed/*.ttl
 demo/templates/demo/dataset_*.html, demo/templates/controlled_vocabularies/widgets/concepts_by_vocabulary.html
 docs/how-to/choose-concepts-from-several-vocabularies.md, docs/how-to/index.md
-tests/test_forms_by_vocabulary.py, tests/test_views.py, tests/test_checks.py, tests/test_demo/
+tests/test_forms.py, tests/test_views.py, tests/test_checks.py, tests/test_demo/
 ```
 
 ## Risks
 
-- The check reads only forms imported by the time it runs. Documented.
+- The check reads only forms imported by the time it runs. Documented. Loading the URL configuration can fail; Django's own URL check reports that, so the check swallows it with a comment saying so.
 - Tom Select reads a box's `required` from the `<select>`. With the attribute gone, nothing else changes, since the search box has no required styling of its own.

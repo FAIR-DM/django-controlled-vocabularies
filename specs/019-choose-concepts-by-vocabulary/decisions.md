@@ -15,3 +15,12 @@ Django collects a `MultiValueField`'s sub-field errors onto the field, where the
 ## No `required` attribute on a box
 
 The search widget hides the `<select>` it fills. A browser refuses to submit a form with an empty required control it cannot show, and shows nothing. The field reports an empty required box on submission instead.
+
+## Design review outcomes
+
+- The test file is `tests/test_forms.py`, mirroring `forms.py`.
+- Screen-reader state reaches the control a person uses through a few lines of script, since Tom Select copies only `aria-label` from the select it hides.
+- Searching by vocabulary with no field named is recorded in a new ADR, because it changes ADR 0008's rule for this one case.
+- `kept` is worked out at clean time, so drawing a form runs no extra query.
+- The definition is read through the existing reading-language helper.
+- W006 sees only forms imported by the time checks run. FR-012 doesn't say so. It is a limit of what a check can read, not a change to what the field does, so it is documented in the how-to rather than put back to the maintainer.
