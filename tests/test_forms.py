@@ -948,6 +948,89 @@ class TestConceptsByVocabularySingleBox:
         assert set(note.keywords.values_list("uri", flat=True)) == kept | {other.uri}
 
 
+@pytest.mark.django_db
+class TestConceptsByVocabularyRequiredBoxes:
+    def setup_method(self):
+        self.rocks = ConceptSchemeFactory(name="Rock type")
+        self.minerals = ConceptSchemeFactory(name="Mineral")
+        self.rock = RecordFactory(scheme=self.rocks)
+        self.mineral = RecordFactory(scheme=self.minerals)
+
+    def form(self, data, required_box=True, **kwargs):
+        rocks_box = ConceptChoiceField(required=required_box, **kwargs.pop("box", {}))
+
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                [self.rocks.uri, self.minerals.uri],
+                fields={self.rocks.uri: rocks_box},
+                **kwargs,
+            )
+
+        return Form(MultiValueDict(data))
+
+    def codes(self, form):
+        return [error.code for error in form.errors.as_data()["keywords"]]
+
+    def test_a_required_box_makes_the_field_required_unless_told_otherwise(self):
+        required = ConceptsByVocabularyField(
+            [self.rocks.uri], fields={self.rocks.uri: ConceptChoiceField()}
+        )
+        optional = ConceptsByVocabularyField(
+            [self.rocks.uri],
+            fields={self.rocks.uri: ConceptChoiceField()},
+            required=False,
+        )
+
+        assert required.required is True
+        assert optional.required is False
+
+    def test_an_empty_required_box_with_another_filled_names_the_box(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        assert not form.is_valid()
+        [error] = form.errors.as_data()["keywords"]
+        assert error.code == "box"
+        assert error.params == {"box": "Rock type"}
+        assert isinstance(error.message, Promise)
+        assert "%(box)s" in str(error.message)
+
+    def test_the_box_is_named_by_its_declared_label(self):
+        form = self.form({"keywords_1": [self.mineral.uri]}, box={"label": "Main rock"})
+
+        form.is_valid()
+
+        assert form.errors.as_data()["keywords"][0].params == {"box": "Main rock"}
+
+    def test_the_fields_own_incomplete_message_is_used_when_given(self):
+        form = self.form(
+            {"keywords_1": [self.mineral.uri]},
+            box={"error_messages": {"incomplete": "Pick a rock."}},
+        )
+
+        form.is_valid()
+
+        [error] = form.errors.as_data()["keywords"]
+        assert (error.code, str(error.message)) == ("box", "Pick a rock.")
+
+    def test_everything_empty_on_a_required_field_is_the_fields_own_error(self):
+        form = self.form({})
+
+        assert not form.is_valid()
+        assert self.codes(form) == ["required"]
+
+    def test_everything_empty_is_accepted_when_the_field_is_not_required(self):
+        form = self.form({}, required=False)
+
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["keywords"] == []
+
+    def test_a_filled_required_box_is_accepted(self):
+        form = self.form({"keywords_0": [self.rock.uri]})
+
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["keywords"] == [self.rock]
+
+
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper
 # back.
 class TestConceptFieldDeclinesTheAdminWrapper:

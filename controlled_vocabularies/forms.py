@@ -4,7 +4,11 @@ import copy
 from urllib.parse import urlencode
 
 from django import forms
-from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
+from django.core.exceptions import (
+    FieldDoesNotExist,
+    ImproperlyConfigured,
+    ValidationError,
+)
 from django.urls import NoReverseMatch
 from django.utils.html import escape
 from django.utils.translation import gettext_lazy as _
@@ -497,11 +501,66 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         ]
         return super()._clean_bound_field(bf)
 
+    def box_label_of(self, index):
+        """Return the label a box is drawn with.
+
+        Args:
+            index: The box's position.
+
+        Returns:
+            Its declared label, else its vocabulary's name, else the vocabulary's URI.
+        """
+        uri = self.vocabulary_uris[index]
+        declared = self.widget.widgets[index].box_label
+        if declared:
+            return declared
+        scheme = ConceptScheme.objects.filter(uri=uri).first()
+        return (scheme.display_label() if scheme else "") or uri
+
+    def box_error(self, index):
+        """Return the error for an empty required box, naming the box.
+
+        Args:
+            index: The box's position.
+
+        Returns:
+            A ``ValidationError`` with code ``box`` and the box's label in its
+            parameters. The message is the box field's own ``incomplete`` message when
+            the developer gave one.
+        """
+        message = self.fields[index].error_messages["incomplete"]
+        if message == forms.MultiValueField.default_error_messages["incomplete"]:
+            message = _("Choose a concept in %(box)s.")
+        return ValidationError(
+            message, code="box", params={"box": self.box_label_of(index)}
+        )
+
     def clean(self, value):
-        """Clean the boxes, sorting a disabled field's own concepts into them first."""
+        """Clean the boxes one by one, reporting an empty required box by name."""
         if self.disabled and not isinstance(value, SortedValue):
             value = self.widget.decompress(value)
-        return super().clean(value)
+        if not isinstance(value, (list, tuple)):
+            raise ValidationError(self.error_messages["invalid"], code="invalid")
+        if not any(item not in self.empty_values for item in value):
+            if self.required:
+                raise ValidationError(self.error_messages["required"], code="required")
+            return self.compress([])
+        cleaned, errors = [], []
+        for index, box in enumerate(self.fields):
+            item = value[index] if index < len(value) else None
+            if item in self.empty_values and box.required:
+                errors.append(self.box_error(index))
+                continue
+            try:
+                cleaned.append(box.clean(item))
+            except ValidationError as error:
+                errors.extend(error.error_list)
+        if errors:
+            raise ValidationError(errors)
+        result = self.compress(cleaned)
+        self.validate(result)
+        self.run_validators(result)
+        return result
 
     def prepare_value(self, value):
         """Sort a record's concepts into boxes, unless they already arrive sorted."""
