@@ -1,8 +1,10 @@
 """Form fields and widgets that render a concept field as a search-as-you-type control."""
 
+import copy
 from urllib.parse import urlencode
 
-from django.core.exceptions import ImproperlyConfigured
+from django import forms
+from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
 from django.urls import NoReverseMatch
 from django.utils.html import escape
 from django.utils.translation import gettext_lazy as _
@@ -24,6 +26,8 @@ __all__ = [
     "ConceptWidgetReferenceMixin",
     "ConceptWidgetRouteMixin",
     "ConceptWidgetValidationMixin",
+    "ConceptsByVocabularyField",
+    "ConceptsByVocabularyWidget",
     "DeclinesAdminRelatedWrapperMixin",
     "MultiConceptChoiceField",
     "MultiConceptWidget",
@@ -207,3 +211,197 @@ class MultiConceptChoiceField(  # type: ignore[misc]
         kwargs.setdefault("config", tomselect_config())
         super().__init__(*args, **kwargs)
         self.widget.model_field = model_field
+
+
+# --- Prototype: one search box per vocabulary, saved to one concept field -------------------
+
+
+class VocabularyBoxWidget(MultiConceptWidget):
+    """One box of :class:`ConceptsByVocabularyField`: the concepts of a single vocabulary."""
+
+    vocabulary_uri = None
+
+    def get_queryset(self):
+        """Return the concepts of this box's vocabulary the model field also admits."""
+        if self.model_field is not None:
+            queryset = Record.objects.complex_filter(
+                self.model_field.get_limit_choices_to()
+            )
+        else:
+            queryset = Record.objects.filter(type=Record.Type.CONCEPT)
+        return queryset.filter(scheme__uri=self.vocabulary_uri)
+
+    def get_autocomplete_params(self) -> str:
+        """Name the model field, when there is one, and this box's vocabulary."""
+        params = {"vocabulary": self.vocabulary_uri}
+        if self.model_field is not None:
+            meta = self.model_field.model._meta
+            params["field"] = (
+                f"{meta.app_label}.{meta.model_name}.{self.model_field.name}"
+            )
+        return urlencode(params)
+
+
+class ConceptsByVocabularyWidget(forms.MultiWidget):
+    """Draw one labelled search box for each vocabulary a field lists."""
+
+    template_name = "controlled_vocabularies/widgets/concepts_by_vocabulary.html"
+
+    def __init__(self, vocabulary_uris, attrs=None):
+        self.vocabulary_uris = tuple(vocabulary_uris)
+        widgets = []
+        for uri in self.vocabulary_uris:
+            widget = VocabularyBoxWidget(config=tomselect_config())
+            widget.vocabulary_uri = uri
+            widgets.append(widget)
+        super().__init__(widgets, attrs)
+
+    def decompress(self, value):
+        """Sort a list of concepts into one list of URIs per vocabulary."""
+        return split_by_vocabulary(value, self.vocabulary_uris)
+
+    def get_context(self, name, value, attrs):
+        """Render each box with its own widget and pair it with its vocabulary's name."""
+        context = super().get_context(name, value, attrs)
+        names = vocabulary_names(self.vocabulary_uris)
+        boxes = []
+        for uri, subwidget, widget in zip(
+            self.vocabulary_uris,
+            context["widget"]["subwidgets"],
+            self.widgets,
+            strict=True,
+        ):
+            boxes.append(
+                {
+                    "label": names.get(uri, uri),
+                    "uri": uri,
+                    "id": subwidget["attrs"].get("id", ""),
+                    "html": widget.render(
+                        subwidget["name"], subwidget["value"], subwidget["attrs"]
+                    ),
+                }
+            )
+        context["widget"]["boxes"] = boxes
+        return context
+
+
+def vocabulary_names(uris):
+    """Return each loaded vocabulary's display name, keyed by URI."""
+    from .models import ConceptScheme
+
+    return {
+        scheme.uri: scheme.display_label()
+        for scheme in ConceptScheme.objects.filter(uri__in=uris)
+    }
+
+
+def concept_uris(value):
+    """Return the URIs of a list of concepts given as records or as URIs."""
+    uris = []
+    for item in value or ():
+        if isinstance(item, Record):
+            uris.append(item.uri)
+        elif item not in (None, ""):
+            uris.append(str(item))
+    return uris
+
+
+def split_by_vocabulary(value, vocabulary_uris):
+    """Sort concepts into one list of URIs per vocabulary, in ``vocabulary_uris`` order."""
+    uris = concept_uris(value)
+    scheme_of = dict(
+        Record.objects.filter(uri__in=uris).values_list("uri", "scheme__uri")
+    )
+    return [
+        [uri for uri in uris if scheme_of.get(uri) == vocabulary]
+        for vocabulary in vocabulary_uris
+    ]
+
+
+class ConceptsByVocabularyField(forms.MultiValueField):
+    """Choose concepts for one concept field from a separate search box per vocabulary.
+
+    Declared on a form by hand, never built by a model field. Every box's choices are
+    saved together. A concept the field already holds from a vocabulary the form does
+    not list is kept, because the form never shows it and so cannot have removed it.
+
+    Args:
+        vocabularies: The vocabularies to draw a box for, by URI or
+            :class:`~controlled_vocabularies.fields.Vocabulary`, in the order shown.
+        **kwargs: Passed to ``MultiValueField``.
+    """
+
+    def __init__(self, vocabularies, **kwargs):
+        self.vocabulary_uris = tuple(getattr(v, "uri", v) for v in vocabularies)
+        self.model_field = None
+        self.kept = []
+        fields = [MultiConceptChoiceField(required=False) for _ in self.vocabulary_uris]
+        kwargs.setdefault("required", False)
+        super().__init__(
+            fields=fields,
+            widget=ConceptsByVocabularyWidget(self.vocabulary_uris),
+            require_all_fields=False,
+            **kwargs,
+        )
+        # Each box's field validates against its box's widget, which knows the vocabulary.
+        for field, widget in zip(self.fields, self.widget.widgets, strict=True):
+            field.widget = widget
+
+    def __deepcopy__(self, memo):
+        result = super().__deepcopy__(memo)
+        result.widget = copy.deepcopy(self.widget, memo)
+        for field, widget in zip(result.fields, result.widget.widgets, strict=True):
+            field.widget = widget
+        return result
+
+    def get_bound_field(self, form, field_name):
+        """Find the model field this form field saves to and what it already holds."""
+        model = getattr(getattr(form, "_meta", None), "model", None)
+        self.model_field = None
+        if model is not None:
+            from .fields import ConceptFieldMixin
+
+            try:
+                candidate = model._meta.get_field(field_name)
+            except FieldDoesNotExist:
+                candidate = None
+            if isinstance(candidate, ConceptFieldMixin):
+                self.model_field = candidate
+        for widget in self.widget.widgets:
+            widget.model_field = self.model_field
+        listed = set(self.vocabulary_uris)
+        held = concept_uris(form.get_initial_for_field(self, field_name))
+        self.kept = list(
+            Record.objects.filter(uri__in=held).exclude(scheme__uri__in=listed)
+        )
+        return super().get_bound_field(form, field_name)
+
+    def prepare_value(self, value):
+        """Sort a field's concepts into boxes, unless they already arrive sorted."""
+        if self.is_sorted(value):
+            return value
+        return split_by_vocabulary(value, self.vocabulary_uris)
+
+    def is_sorted(self, value):
+        """Say whether ``value`` is already one list per box."""
+        return (
+            isinstance(value, (list, tuple))
+            and len(value) == len(self.vocabulary_uris)
+            and all(isinstance(item, (list, tuple)) for item in value)
+        )
+
+    def compress(self, data_list):
+        """Join every box's choices with the concepts the form does not show."""
+        chosen = []
+        for queryset in data_list or ():
+            chosen.extend(queryset)
+        return [*self.kept, *chosen]
+
+    def has_changed(self, initial, data):
+        """Compare box by box, after sorting the field's current concepts into boxes."""
+        initial = self.prepare_value(initial)
+        data = self.prepare_value(data or [[] for _ in self.vocabulary_uris])
+        return any(
+            set(map(str, before or [])) != set(map(str, after or []))
+            for before, after in zip(initial, data, strict=True)
+        )

@@ -138,6 +138,11 @@ CONTROLLED_VOCABULARIES = {
     "data-collection-methods": {
         "source": BASE_DIR / "demo" / "seed" / "research_methods.ttl"
     },
+    # Prototype: keyword vocabularies for the search-box-per-vocabulary field.
+    "earth-science-disciplines": {
+        "source": BASE_DIR / "demo" / "seed" / "earth_science_disciplines.ttl"
+    },
+    "study-regions": {"source": BASE_DIR / "demo" / "seed" / "study_regions.ttl"},
 }
 
 # mvp/base.html loads the packaged stylesheet with {% static %} unconditionally, so having

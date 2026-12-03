@@ -82,6 +82,17 @@ class ConceptAutocompleteView(AutocompleteModelView):
             which is indistinguishable from a search that matched nothing.
         """
         field = self.declared_field()
+        # Prototype: one box of a ConceptsByVocabularyField names its vocabulary as well, with
+        # or without a model field. Vocabularies are public, so naming one reveals nothing.
+        vocabulary = self.request.GET.get("vocabulary")
+        if vocabulary:
+            if field is not None:
+                queryset = queryset.complex_filter(field.get_limit_choices_to())  # type: ignore[attr-defined]
+            elif self.request.GET.get("field"):
+                return queryset.none()
+            else:
+                queryset = queryset.filter(type=Record.Type.CONCEPT)
+            return queryset.filter(scheme__uri=vocabulary)
         if field is None:
             return queryset.none()
         # The mixin is not a RelatedField, so mypy cannot see get_limit_choices_to() after narrowing.

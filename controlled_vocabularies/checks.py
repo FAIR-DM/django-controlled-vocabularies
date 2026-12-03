@@ -200,3 +200,74 @@ def check_tomselect_middleware_installed(app_configs, **kwargs):
             id=CHECK_ID_MISSING_MIDDLEWARE,
         )
     ]
+
+
+CHECK_ID_BOX_OUTSIDE_MODEL_FIELD = "controlled_vocabularies.W006"
+
+
+def form_classes(base=None):
+    """Yield every form class imported so far, depth first."""
+    from django import forms
+
+    base = base or forms.BaseForm
+    for subclass in base.__subclasses__():
+        yield subclass
+        yield from form_classes(subclass)
+
+
+def check_concepts_by_vocabulary_fields(app_configs, **kwargs):
+    """Warn about a box for a vocabulary the model field it saves to does not accept.
+
+    Prototype. Reads every model form imported by the time the checks run. Loading the
+    URL configuration first imports the views, and with them most projects' forms.
+    """
+    from django.core.exceptions import FieldDoesNotExist
+    from django.urls import get_resolver
+
+    from .fields import ConceptFieldMixin
+    from .forms import ConceptsByVocabularyField
+
+    try:
+        get_resolver().url_patterns  # noqa: B018 - imports the views and their forms
+    except Exception:
+        pass
+
+    warnings = []
+    seen = set()
+    for form_class in form_classes():
+        model = getattr(getattr(form_class, "_meta", None), "model", None)
+        if model is None:
+            continue
+        for name, field in getattr(form_class, "base_fields", {}).items():
+            if not isinstance(field, ConceptsByVocabularyField):
+                continue
+            try:
+                model_field = model._meta.get_field(name)
+            except FieldDoesNotExist:
+                continue
+            if (
+                not isinstance(model_field, ConceptFieldMixin)
+                or not model_field.vocabulary
+            ):
+                continue
+            accepted = set(model_field.vocabulary_uris())
+            for uri in field.vocabulary_uris:
+                key = (form_class.__module__, form_class.__qualname__, name, uri)
+                if uri in accepted or key in seen:
+                    continue
+                seen.add(key)
+                warnings.append(
+                    checks.Warning(
+                        f"{form_class.__module__}.{form_class.__qualname__}.{name} draws a "
+                        f"box for vocabulary '{uri}', which "
+                        f"{model._meta.label}.{model_field.name} does not accept. The box "
+                        "offers nothing, and no concept from it can be saved.",
+                        hint=(
+                            f"Add the vocabulary to {model._meta.label}.{model_field.name}'s "
+                            "vocabulary argument, or remove it from the form field."
+                        ),
+                        obj=form_class,
+                        id=CHECK_ID_BOX_OUTSIDE_MODEL_FIELD,
+                    )
+                )
+    return warnings

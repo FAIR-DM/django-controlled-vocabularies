@@ -1,0 +1,27 @@
+{% extends "detail_view.html" %}
+{% block page.content %}
+  <c-card>
+    <c-card.header title="Keywords" />
+    <c-card.body>
+      <dl class="flex flex-col gap-4">
+        {% for vocabulary, concepts in keyword_groups %}
+          <c-mvp.data-field label="{{ vocabulary }}">
+            {% for concept in concepts %}{{ concept.display_label }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </c-mvp.data-field>
+        {% empty %}
+          <p class="text-base-content/70">No keywords yet.</p>
+        {% endfor %}
+      </dl>
+    </c-card.body>
+  </c-card>
+  <c-card>
+    <c-card.header title="Methods">
+      <c-slot name="actions">
+        <c-button size="sm" href="{% url 'dataset-methods' object.pk %}" text="Edit methods" />
+      </c-slot>
+    </c-card.header>
+    <c-card.body>
+      {% for concept in methods %}{{ concept.display_label }}{% if not forloop.last %}, {% endif %}{% empty %}<p class="text-base-content/70">No methods yet.</p>{% endfor %}
+    </c-card.body>
+  </c-card>
+{% endblock page.content %}
