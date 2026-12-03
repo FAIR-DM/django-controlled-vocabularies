@@ -27,6 +27,7 @@ from tests.factories import (
     RecordFactory,
     SampleFactory,
     collection_with_members,
+    labelled,
 )
 from tests.i18n_sweep import visit_fields_checks_source
 from tests.testapp.models import (
@@ -531,6 +532,115 @@ class TestConceptsByVocabularyFieldBuilding:
             self.rocks,
             self.minerals,
         ]
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldDrawing:
+    def draw(self, *vocabularies):
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(vocabularies)
+
+        return str(Form()["keywords"])
+
+    def boxes(self, html):
+        """Return each box's markup by vocabulary URI."""
+        parts = html.split('<div data-vocabulary="')[1:]
+        return {part.split('"', 1)[0]: part for part in parts}
+
+    def scheme(self, name, definitions=(), descriptions=()):
+        statements = {}
+        if definitions:
+            statements["skos:definition"] = [
+                {"@value": value, "@language": language}
+                for language, value in definitions
+            ]
+        if descriptions:
+            statements["dcterms:description"] = [
+                {"@value": value, "@language": language}
+                for language, value in descriptions
+            ]
+        return ConceptSchemeFactory(
+            data=labelled(name, "en", statements), default_language="en"
+        )
+
+    def test_each_box_is_labelled_with_its_vocabularys_name_and_described_by_its_definition(
+        self,
+    ):
+        rocks = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+        minerals = self.scheme("Mineral", definitions=[("en", "Kinds of mineral.")])
+
+        boxes = self.boxes(self.draw(minerals.uri, rocks.uri))
+
+        assert list(boxes) == [minerals.uri, rocks.uri]
+        assert ">Mineral</label>" in boxes[minerals.uri]
+        assert "Kinds of mineral." in boxes[minerals.uri]
+        assert ">Rock type</label>" in boxes[rocks.uri]
+        assert "Kinds of rock." in boxes[rocks.uri]
+
+    def test_the_help_text_is_linked_to_the_box_by_aria_describedby(self):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        html = self.draw(scheme.uri)
+
+        assert 'aria-describedby="id_keywords_0_helptext"' in html
+        assert 'id="id_keywords_0_helptext"' in html
+
+    def test_a_vocabulary_without_a_definition_shows_its_description(self):
+        scheme = self.scheme("Rock type", descriptions=[("en", "Described only.")])
+
+        assert "Described only." in self.draw(scheme.uri)
+
+    def test_a_vocabulary_with_neither_shows_no_help_text(self):
+        scheme = self.scheme("Rock type")
+
+        html = self.draw(scheme.uri)
+
+        assert "helptext" not in html
+        assert "aria-describedby" not in html
+
+    def test_the_definition_is_shown_in_the_active_language(self):
+        scheme = self.scheme(
+            "Rock type",
+            definitions=[("en", "Kinds of rock."), ("de", "Gesteinsarten.")],
+        )
+
+        with translation.override("de"):
+            html = self.draw(scheme.uri)
+
+        assert "Gesteinsarten." in html
+        assert "Kinds of rock." not in html
+
+    def test_a_vocabulary_the_database_does_not_hold_is_labelled_with_its_uri_and_offers_nothing(
+        self,
+    ):
+        uri = "https://example.org/vocabularies/not-imported"
+        RecordFactory()
+
+        boxes = self.boxes(self.draw(uri))
+
+        assert f">{uri}</label>" in boxes[uri]
+        field = ConceptsByVocabularyField([uri])
+        assert not field.fields[0].widget.get_queryset().exists()
+
+    def test_markup_in_a_name_or_a_definition_is_drawn_escaped(self):
+        scheme = self.scheme(
+            "<b>Rocks</b>", definitions=[("en", "<script>alert(1)</script>")]
+        )
+
+        html = self.draw(scheme.uri)
+
+        assert "<b>Rocks" not in html
+        assert "<script>alert(1)" not in html
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+    def test_drawing_reads_the_vocabularies_in_one_query(
+        self, django_assert_num_queries
+    ):
+        schemes = [self.scheme(f"Vocabulary {n}") for n in range(3)]
+        field = ConceptsByVocabularyField([scheme.uri for scheme in schemes])
+
+        with django_assert_num_queries(1):
+            field.widget.render("keywords", None, {"id": "id_keywords"})
 
 
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper

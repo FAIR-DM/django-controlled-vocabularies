@@ -351,6 +351,26 @@ class ConceptScheme(Resource):
         """Return the vocabulary's name."""
         return self.display_label() or self.uri
 
+    def definition(self) -> str:
+        """Return the vocabulary's definition in the reading language.
+
+        Returns:
+            Its ``skos:definition``, else its ``dcterms:description``, in the active
+            language, else in the vocabulary's default language, else the entry that
+            carries no language. Empty when it has neither.
+        """
+        # Imported here: the browsing pages' module imports these models.
+        from controlled_vocabularies.ui.rows import PropertyRows
+
+        for curie in ("skos:definition", "dcterms:description"):
+            entries = PropertyRows.in_reading_language(
+                self.values(curie), get_language() or "", self.default_language
+            )
+            for entry in entries:
+                if "@value" in entry:
+                    return str(entry["@value"])
+        return ""
+
     def minted_uri(self) -> str:
         """Return the URI for a vocabulary authored on this site.
 

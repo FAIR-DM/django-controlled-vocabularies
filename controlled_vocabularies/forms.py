@@ -17,7 +17,7 @@ from django_tomselect.widgets import TomSelectModelMultipleWidget, TomSelectMode
 
 from .admin import related_field_widget_wrapper_class
 from .checks import AUTOCOMPLETE_URL_NAME
-from .models import Record
+from .models import ConceptScheme, Record
 
 __all__ = [
     "ConceptChoiceField",
@@ -241,7 +241,9 @@ class MultiConceptChoiceField(  # type: ignore[misc]
 
 
 class ConceptsByVocabularyWidget(forms.MultiWidget):
-    """Hold one concept widget per vocabulary a :class:`ConceptsByVocabularyField` lists.
+    """Draw one labelled search box for each vocabulary a field lists.
+
+    The markup is plain and unstyled: a project styles it, or overrides the template.
 
     Args:
         vocabulary_uris: The URI of each vocabulary, one per widget, in order.
@@ -249,9 +251,49 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         attrs: Passed to ``MultiWidget``.
     """
 
+    template_name = "controlled_vocabularies/widgets/concepts_by_vocabulary.html"
+
     def __init__(self, vocabulary_uris, widgets, attrs=None):
         self.vocabulary_uris = tuple(vocabulary_uris)
         super().__init__(widgets, attrs)
+
+    def decompress(self, value):
+        """Split a field's value into one entry per box."""
+        return [None] * len(self.widgets)
+
+    def get_context(self, name, value, attrs):
+        """Draw each box with its own widget, its vocabulary's name and its definition."""
+        context = super().get_context(name, value, attrs)
+        schemes = {
+            scheme.uri: scheme
+            for scheme in ConceptScheme.objects.filter(uri__in=self.vocabulary_uris)
+        }
+        boxes = []
+        for uri, subwidget, widget in zip(
+            self.vocabulary_uris,
+            context["widget"]["subwidgets"],
+            self.widgets,
+            strict=True,
+        ):
+            scheme = schemes.get(uri)
+            box_attrs = dict(subwidget["attrs"])
+            box_id = box_attrs.get("id", "")
+            help_text = scheme.definition() if scheme else ""
+            if help_text and box_id:
+                box_attrs["aria-describedby"] = f"{box_id}_helptext"
+            boxes.append(
+                {
+                    "label": (scheme.display_label() if scheme else "") or uri,
+                    "help_text": help_text,
+                    "uri": uri,
+                    "id": box_id,
+                    "html": widget.render(
+                        subwidget["name"], subwidget["value"], box_attrs
+                    ),
+                }
+            )
+        context["widget"]["boxes"] = boxes
+        return context
 
 
 class ConceptsByVocabularyField(forms.MultiValueField):
