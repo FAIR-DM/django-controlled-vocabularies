@@ -1,4 +1,4 @@
-"""The demo's models: its user, which carries django-mvp's preferences, and a dataset."""
+"""The demo's models: its user, which carries django-mvp's preferences, and datasets."""
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models

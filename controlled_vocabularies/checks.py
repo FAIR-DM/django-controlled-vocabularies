@@ -225,18 +225,18 @@ def form_classes(base=None):
 def check_concepts_by_vocabulary_fields(app_configs, **kwargs):
     """Warn about every box for a vocabulary its model field refuses.
 
-    Reads the model forms imported by the time the checks run, which is as many as the URL
-    configuration imports through its views. A form nothing has imported by then is not seen.
-    A warning names the form, the field and the vocabulary, once for each.
+    Reads the model forms imported by the time the checks run, which is as many as the
+    URL configuration imports through its views. A form nothing has imported by then is
+    not seen. A warning names the form, the field and the vocabulary, once for each.
     """
     from django.core.exceptions import FieldDoesNotExist
     from django.urls import get_resolver
 
     from .forms import ConceptsByVocabularyField
 
-    # Importing the URL configuration imports the views, and with them most projects' forms.
-    # A URL configuration that fails to import is for Django's own url checks to report, and
-    # this check must still run over the forms already imported.
+    # Importing the URL configuration imports the views, and with them most projects'
+    # forms. A URL configuration that fails to import is for Django's own url checks to
+    # report, and this check must still run over the forms already imported.
     with contextlib.suppress(Exception):
         get_resolver().url_patterns  # noqa: B018
 
@@ -267,7 +267,10 @@ def check_concepts_by_vocabulary_fields(app_configs, **kwargs):
                 warnings.append(
                     checks.Warning(
                         _(
-                            "%(form)s.%(field)s draws a box for the '%(vocabulary)s' vocabulary, which %(model)s.%(model_field)s does not accept, so the box offers nothing and no concept from it can be saved."
+                            "%(form)s.%(field)s draws a box for the '%(vocabulary)s' "
+                            "vocabulary, which %(model)s.%(model_field)s does not "
+                            "accept, so the box offers nothing and no concept from it "
+                            "can be saved."
                         )
                         % {
                             "form": f"{form_class.__module__}.{form_class.__qualname__}",
@@ -277,7 +280,8 @@ def check_concepts_by_vocabulary_fields(app_configs, **kwargs):
                             "model_field": model_field.name,
                         },
                         hint=_(
-                            "Add the vocabulary to the model field's vocabulary argument, or remove it from the form field."
+                            "Add the vocabulary to the model field's vocabulary "
+                            "argument, or remove it from the form field."
                         ),
                         obj=form_class,
                         id=CHECK_ID_BOX_OUTSIDE_MODEL_FIELD,
