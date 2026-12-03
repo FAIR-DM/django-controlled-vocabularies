@@ -1,7 +1,9 @@
 """Form fields and widgets that render a concept field as a search-as-you-type control."""
 
+import copy
 from urllib.parse import urlencode
 
+from django import forms
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch
 from django.utils.html import escape
@@ -24,6 +26,8 @@ __all__ = [
     "ConceptWidgetReferenceMixin",
     "ConceptWidgetRouteMixin",
     "ConceptWidgetValidationMixin",
+    "ConceptsByVocabularyField",
+    "ConceptsByVocabularyWidget",
     "DeclinesAdminRelatedWrapperMixin",
     "MultiConceptChoiceField",
     "MultiConceptWidget",
@@ -234,3 +238,101 @@ class MultiConceptChoiceField(  # type: ignore[misc]
         kwargs.setdefault("config", tomselect_config())
         super().__init__(*args, **kwargs)
         self.widget.model_field = model_field
+
+
+class ConceptsByVocabularyWidget(forms.MultiWidget):
+    """Hold one concept widget per vocabulary a :class:`ConceptsByVocabularyField` lists.
+
+    Args:
+        vocabulary_uris: The URI of each vocabulary, one per widget, in order.
+        widgets: The widget of each box, in the same order.
+        attrs: Passed to ``MultiWidget``.
+    """
+
+    def __init__(self, vocabulary_uris, widgets, attrs=None):
+        self.vocabulary_uris = tuple(vocabulary_uris)
+        super().__init__(widgets, attrs)
+
+
+class ConceptsByVocabularyField(forms.MultiValueField):
+    """Choose concepts for one concept field from a separate search box per vocabulary.
+
+    Declared on a form by hand, never built by a model field. Building it reads no
+    database, so a form naming a vocabulary not yet imported still imports.
+
+    Args:
+        vocabularies: The vocabularies to draw a box for, by URI or by anything with a
+            ``uri``, in the order shown.
+        fields: The form field for a vocabulary's box, keyed by the vocabulary's URI or
+            by anything with a ``uri``. A vocabulary not named here gets an optional
+            :class:`MultiConceptChoiceField`.
+        **kwargs: Passed to ``MultiValueField``. ``required`` defaults to whether any
+            box is required.
+
+    Raises:
+        ImproperlyConfigured: A vocabulary is listed twice.
+        ValueError: ``fields`` names a vocabulary ``vocabularies`` does not list.
+        TypeError: A field in ``fields`` is not a concept field.
+    """
+
+    def __init__(self, vocabularies, fields=None, **kwargs):
+        self.vocabulary_uris = tuple(getattr(v, "uri", v) for v in vocabularies)
+        if len(set(self.vocabulary_uris)) != len(self.vocabulary_uris):
+            raise ImproperlyConfigured(
+                _(
+                    "ConceptsByVocabularyField lists a vocabulary more than once: %(uris)s."
+                )
+                % {"uris": list(self.vocabulary_uris)}
+            )
+        fields = {getattr(k, "uri", k): v for k, v in (fields or {}).items()}
+        unknown = set(fields) - set(self.vocabulary_uris)
+        if unknown:
+            raise ValueError(
+                f"fields names vocabularies the field does not list: {sorted(unknown)}"
+            )
+        boxes = [self.box_field(fields.get(uri)) for uri in self.vocabulary_uris]
+        for uri, box in zip(self.vocabulary_uris, boxes, strict=True):
+            box.widget.vocabulary = uri
+        kwargs.setdefault("required", any(box.required for box in boxes))
+        super().__init__(
+            fields=boxes,
+            widget=ConceptsByVocabularyWidget(
+                self.vocabulary_uris, [box.widget for box in boxes]
+            ),
+            require_all_fields=False,
+            **kwargs,
+        )
+        self.link_boxes()
+
+    @staticmethod
+    def box_field(field):
+        """Return a copy of a declared field for one box, or an optional multi-concept field.
+
+        Args:
+            field: The declared field, or ``None``.
+
+        Returns:
+            The box's field.
+
+        Raises:
+            TypeError: ``field`` is not a concept field.
+        """
+        if field is None:
+            return MultiConceptChoiceField(required=False)
+        if not isinstance(field, (ConceptChoiceField, MultiConceptChoiceField)):
+            raise TypeError(
+                f"{type(field).__name__} is not a concept field: use ConceptChoiceField, "
+                "MultiConceptChoiceField or a subclass of one."
+            )
+        return copy.deepcopy(field)
+
+    def link_boxes(self):
+        """Pair each box's field with the widget the field's widget holds for it."""
+        for box, widget in zip(self.fields, self.widget.widgets, strict=True):
+            box.widget = widget
+
+    def __deepcopy__(self, memo):
+        """Copy the field, and pair the copied boxes with the copied widgets."""
+        result = super().__deepcopy__(memo)
+        result.link_boxes()
+        return result

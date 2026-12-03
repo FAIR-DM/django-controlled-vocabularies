@@ -1,5 +1,6 @@
 """Tests for controlled_vocabularies.forms."""
 
+import copy
 import inspect
 from pathlib import Path
 
@@ -15,7 +16,11 @@ from django.utils.functional import Promise
 from django_tomselect.middleware import TomSelectMiddleware
 
 from controlled_vocabularies import forms as forms_module
-from controlled_vocabularies.forms import ConceptChoiceField, MultiConceptChoiceField
+from controlled_vocabularies.forms import (
+    ConceptChoiceField,
+    ConceptsByVocabularyField,
+    MultiConceptChoiceField,
+)
 from tests.factories import (
     ConceptSchemeFactory,
     OutcropFactory,
@@ -24,7 +29,14 @@ from tests.factories import (
     collection_with_members,
 )
 from tests.i18n_sweep import visit_fields_checks_source
-from tests.testapp.models import CoreSample, Deposit, FieldNote, Outcrop, Sample
+from tests.testapp.models import (
+    ROCK_TYPE,
+    CoreSample,
+    Deposit,
+    FieldNote,
+    Outcrop,
+    Sample,
+)
 
 
 def rendered_under_an_ambient_request(build):
@@ -453,6 +465,72 @@ class TestConceptWidgetNarrowedToOneVocabulary:
         widget = DepositForm().fields["rock_types"].widget
 
         assert widget.get_autocomplete_params() == ("field=testapp.deposit.rock_types")
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldBuilding:
+    rocks = "https://example.org/vocabularies/rock-type"
+    minerals = "https://example.org/vocabularies/mineral"
+
+    def test_it_builds_one_optional_box_per_vocabulary_in_order_each_narrowed(self):
+        field = ConceptsByVocabularyField([self.minerals, self.rocks])
+
+        assert [type(box) for box in field.fields] == [MultiConceptChoiceField] * 2
+        assert [box.required for box in field.fields] == [False, False]
+        assert [box.widget.vocabulary for box in field.fields] == [
+            self.minerals,
+            self.rocks,
+        ]
+        assert field.widget.widgets == [box.widget for box in field.fields]
+
+    def test_a_vocabulary_is_named_by_uri_or_by_an_object_with_a_uri(self):
+        field = ConceptsByVocabularyField([ROCK_TYPE, self.minerals])
+
+        assert [box.widget.vocabulary for box in field.fields] == [
+            self.rocks,
+            self.minerals,
+        ]
+
+    def test_a_vocabulary_listed_twice_is_refused(self):
+        with pytest.raises(ImproperlyConfigured):
+            ConceptsByVocabularyField([ROCK_TYPE, self.rocks])
+
+    def test_building_it_runs_no_query(self, django_assert_num_queries):
+        with django_assert_num_queries(0):
+            ConceptsByVocabularyField([self.rocks, self.minerals])
+
+    def test_a_declared_field_is_copied_and_narrowed_and_makes_the_field_required(self):
+        declared = ConceptChoiceField(required=True)
+        field = ConceptsByVocabularyField(
+            [self.rocks, self.minerals], fields={ROCK_TYPE: declared}
+        )
+
+        assert field.fields[0] is not declared
+        assert isinstance(field.fields[0], ConceptChoiceField)
+        assert field.fields[0].widget.vocabulary == self.rocks
+        assert declared.widget.vocabulary is None
+        assert field.required is True
+
+    def test_a_declared_field_for_an_unlisted_vocabulary_is_refused(self):
+        with pytest.raises(ValueError, match="does not list"):
+            ConceptsByVocabularyField(
+                [self.rocks], fields={self.minerals: ConceptChoiceField()}
+            )
+
+    def test_a_declared_field_that_is_not_a_concept_field_is_refused(self):
+        with pytest.raises(TypeError, match="not a concept field"):
+            ConceptsByVocabularyField(
+                [self.rocks], fields={self.rocks: forms.CharField()}
+            )
+
+    def test_a_form_copy_of_the_field_keeps_each_box_paired_with_its_widget(self):
+        field = copy.deepcopy(ConceptsByVocabularyField([self.rocks, self.minerals]))
+
+        assert field.widget.widgets == [box.widget for box in field.fields]
+        assert [box.widget.vocabulary for box in field.fields] == [
+            self.rocks,
+            self.minerals,
+        ]
 
 
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper

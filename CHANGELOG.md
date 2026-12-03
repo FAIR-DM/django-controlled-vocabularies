@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **`ConceptsByVocabularyField` draws one search box per vocabulary for a concept field.** Declare it on a form under the name of the model field it fills and list the vocabularies, by URI or by an object with a `uri`. Each box searches only its own vocabulary, is labelled with the vocabulary's name and shows its definition. Every box's choices are saved to the model field together, and concepts the form cannot show are kept. See [choose concepts from several vocabularies](docs/how-to/choose-concepts-from-several-vocabularies.md).
+
 ### Changed
 
 - **The browsing pages need django-mvp 0.45.** The `ui` extra now requires
