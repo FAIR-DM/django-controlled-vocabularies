@@ -2,19 +2,30 @@
 
 from django import forms
 
-from controlled_vocabularies.forms import ConceptsByVocabularyField, ConceptWidget
+from controlled_vocabularies.forms import (
+    ConceptChoiceField,
+    ConceptsByVocabularyField,
+    MultiConceptChoiceField,
+)
 from demo.models import DISCIPLINES, METHODS, REGIONS, Dataset
 
 
 class DatasetForm(forms.ModelForm):
     """Keywords chosen from a separate box for each of three vocabularies.
 
-    The methods box takes one method; the other two take several.
+    The disciplines box is left to the vocabulary: its name and definition. The methods
+    box takes one method under a label of its own. The regions box keeps the vocabulary's
+    name and has help text of its own.
     """
 
     keywords = ConceptsByVocabularyField(
         [DISCIPLINES, METHODS, REGIONS],
-        widgets={METHODS: ConceptWidget},
+        fields={
+            METHODS: ConceptChoiceField(label="Main method", required=False),
+            REGIONS: MultiConceptChoiceField(
+                required=False, help_text="Where the data was collected."
+            ),
+        },
         label="Keywords",
         help_text="Keywords from every vocabulary are saved together.",
     )

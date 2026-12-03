@@ -36,28 +36,48 @@ other field. Each box is labelled with its vocabulary's name, and shows the voca
 definition under it: its `skos:definition`, or its `dcterms:description` when it has none.
 
 The field's own `label` and `help_text` belong to the whole group of boxes. The field is
-optional unless you pass `required=True`.
+optional unless you pass `required=True`, or one of its boxes is required.
 
-## Let a vocabulary take one concept
+## Declare a vocabulary's field yourself
 
-Every box takes several concepts unless you give it another widget. Pass `widgets`, keyed by
-vocabulary, to choose the widget for a box. A `ConceptWidget` box takes one concept, a
-`MultiConceptWidget` box several:
+Each box is a form field of its own. Pass `fields`, keyed by vocabulary, to declare one
+yourself. A vocabulary you don't name gets an optional `MultiConceptChoiceField` with the
+vocabulary's name and definition.
 
 ```python
-from controlled_vocabularies.forms import ConceptsByVocabularyField, ConceptWidget
+from controlled_vocabularies.forms import (
+    ConceptChoiceField,
+    ConceptsByVocabularyField,
+    MultiConceptChoiceField,
+)
+from django.utils.translation import gettext_lazy as _
 
 
 class DatasetForm(forms.ModelForm):
     keywords = ConceptsByVocabularyField(
         [DISCIPLINES, METHODS, REGIONS],
-        widgets={METHODS: ConceptWidget},
+        fields={
+            METHODS: ConceptChoiceField(label=_("Main method"), required=True),
+            REGIONS: MultiConceptChoiceField(
+                required=False, help_text=_("Where the data was collected.")
+            ),
+        },
     )
 ```
 
-The limit is the form's, not the database's: `keywords` can still hold several methods. A
-widget can be a class or an instance, and a subclass of either widget works, so a project that
-styles its widgets passes its own.
+What the field you declare decides:
+
+- **How many concepts the box takes.** A `ConceptChoiceField` box takes one, a
+  `MultiConceptChoiceField` box several. The limit is the form's, not the database's:
+  `keywords` can still hold several methods.
+- **The label and help text.** They replace the vocabulary's name and definition. A lazy
+  translation shows in the reader's language, which helps when the vocabulary has no
+  definition, or none in that language. A box with no help text of its own shows the
+  vocabulary's definition.
+- **Whether the box is required.** A required box must hold a concept before the form saves.
+  Like any Django field, a field you declare is required unless you pass `required=False`.
+- **The search box.** A subclass of either field with its own `widget_class` draws its own
+  widget, which is how a project styles its boxes.
 
 ## What the form keeps that it doesn't show
 

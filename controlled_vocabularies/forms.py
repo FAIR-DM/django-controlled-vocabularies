@@ -280,7 +280,9 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             self.widgets,
             strict=True,
         ):
-            label, help_text = schemes.get(uri, (uri, ""))
+            name, definition = schemes.get(uri, (uri, ""))
+            label = getattr(widget, "box_label", None) or name
+            help_text = getattr(widget, "box_help_text", "") or definition
             box_attrs = dict(subwidget["attrs"])
             box_id = box_attrs.get("id", "")
             if help_text and box_id:
@@ -362,18 +364,16 @@ def split_by_vocabulary(value, vocabulary_uris, multiple):
     return boxes, overflow
 
 
-def box_widget(widget):
-    """Return a fresh widget for one box from a widget class or instance."""
-    if isinstance(widget, type):
-        widget = widget(config=tomselect_config())
-    else:
-        widget = copy.deepcopy(widget)
-    if not isinstance(widget, ConceptWidgetValidationMixin):
+def box_field(field):
+    """Return a copy of a field for one box, or a ``MultiConceptChoiceField`` for none."""
+    if field is None:
+        return MultiConceptChoiceField(required=False)
+    if not isinstance(field, (ConceptChoiceField, MultiConceptChoiceField)):
         raise TypeError(
-            f"{type(widget).__name__} is not a concept widget: use ConceptWidget, "
-            "MultiConceptWidget or a subclass of one."
+            f"{type(field).__name__} is not a concept field: use ConceptChoiceField, "
+            "MultiConceptChoiceField or a subclass of one."
         )
-    return widget
+    return copy.deepcopy(field)
 
 
 class ConceptsByVocabularyField(forms.MultiValueField):
@@ -387,52 +387,50 @@ class ConceptsByVocabularyField(forms.MultiValueField):
     Args:
         vocabularies: The vocabularies to draw a box for, by URI or
             :class:`~controlled_vocabularies.fields.Vocabulary`, in the order shown.
-        widgets: The widget for a vocabulary's box, as a class or an instance, keyed by
-            the vocabulary's URI. A :class:`ConceptWidget` box takes one concept, a
-            :class:`MultiConceptWidget` box several. A vocabulary not named here gets a
-            ``MultiConceptWidget``.
-        **kwargs: Passed to ``MultiValueField``.
+        fields: The form field for a vocabulary's box, keyed by the vocabulary's URI. A
+            :class:`ConceptChoiceField` box takes one concept, a
+            :class:`MultiConceptChoiceField` box several. The field's ``label`` and
+            ``help_text`` replace the vocabulary's name and definition, and a required
+            field makes its box required. A vocabulary not named here gets an optional
+            ``MultiConceptChoiceField``.
+        **kwargs: Passed to ``MultiValueField``. ``required`` defaults to whether any box
+            is required.
 
     Raises:
-        ValueError: ``widgets`` names a vocabulary ``vocabularies`` does not list.
-        TypeError: A widget is not a concept widget.
+        ValueError: ``fields`` names a vocabulary ``vocabularies`` does not list.
+        TypeError: A field is not a concept field.
     """
 
-    def __init__(self, vocabularies, widgets=None, **kwargs):
+    def __init__(self, vocabularies, fields=None, **kwargs):
         self.vocabulary_uris = tuple(getattr(v, "uri", v) for v in vocabularies)
-        widgets = {getattr(k, "uri", k): v for k, v in (widgets or {}).items()}
-        unknown = set(widgets) - set(self.vocabulary_uris)
+        fields = {getattr(k, "uri", k): v for k, v in (fields or {}).items()}
+        unknown = set(fields) - set(self.vocabulary_uris)
         if unknown:
             raise ValueError(
-                f"widgets names vocabularies the field does not list: {sorted(unknown)}"
+                f"fields names vocabularies the field does not list: {sorted(unknown)}"
             )
         self.model_field = None
         self.kept = []
-        box_widgets = []
-        for uri in self.vocabulary_uris:
-            widget = box_widget(widgets.get(uri, MultiConceptWidget))
-            widget.vocabulary = uri
-            box_widgets.append(widget)
-        fields = [
-            MultiConceptChoiceField(required=False)
-            if isinstance(widget, TomSelectModelMultipleWidget)
-            else ConceptChoiceField(required=False)
-            for widget in box_widgets
-        ]
-        kwargs.setdefault("required", False)
+        box_fields = [box_field(fields.get(uri)) for uri in self.vocabulary_uris]
+        for uri, field in zip(self.vocabulary_uris, box_fields, strict=True):
+            field.widget.vocabulary = uri
+        kwargs.setdefault("required", any(field.required for field in box_fields))
         super().__init__(
-            fields=fields,
-            widget=ConceptsByVocabularyWidget(self.vocabulary_uris, box_widgets),
+            fields=box_fields,
+            widget=ConceptsByVocabularyWidget(
+                self.vocabulary_uris, [field.widget for field in box_fields]
+            ),
             require_all_fields=False,
             **kwargs,
         )
         self.link_boxes()
 
     def link_boxes(self):
-        """Have each box's field validate against its box's widget, which knows the vocabulary."""
+        """Pair each box's field with its widget, which carries the field's label and help."""
         for field, widget in zip(self.fields, self.widget.widgets, strict=True):
             field.widget = widget
-
+            widget.box_label = field.label
+            widget.box_help_text = field.help_text
     def __deepcopy__(self, memo):
         """Copy the boxes' widgets with the field, and link the copies to their fields."""
         result = super().__deepcopy__(memo)

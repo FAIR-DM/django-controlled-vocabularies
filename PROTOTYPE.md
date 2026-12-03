@@ -20,9 +20,9 @@ When the form field sits on a model form and the model field only accepts some v
 
 Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabulary_inputs_prototype`.
 
-- `ConceptsByVocabularyField(vocabularies, widgets=None, ...)` in `controlled_vocabularies/forms.py`, drawn with one search box per vocabulary. Each box is labelled with the vocabulary's name, shows the vocabulary's definition under it, and searches only that vocabulary.
-- `widgets` chooses the widget per vocabulary: a `ConceptWidget` box takes one concept, a `MultiConceptWidget` box (the default) several. The limit is the form's, not the database's.
-- The concept widgets themselves take a `vocabulary`, so any subclass, such as a project's styled widget, works as a box.
+- `ConceptsByVocabularyField(vocabularies, fields=None, ...)` in `controlled_vocabularies/forms.py`, drawn with one search box per vocabulary. Each box is labelled with the vocabulary's name, shows the vocabulary's definition under it, and searches only that vocabulary.
+- `fields` declares a vocabulary's box as a form field of its own. A `ConceptChoiceField` box takes one concept, a `MultiConceptChoiceField` box (the default) several. The limit is the form's, not the database's. The field's `label` and `help_text` replace the vocabulary's name and definition, and a required field makes its box required.
+- The concept widgets take a `vocabulary`, so a field subclass with its own `widget_class`, such as a project's styled one, works as a box.
 - The package's template is plain, unstyled markup. The demo overrides it with its own styling.
 - How-to page: `docs/how-to/choose-concepts-from-several-vocabularies.md`.
 - Concepts no box shows are saved back unchanged: those from vocabularies the form doesn't list, and a second concept in a box that takes one.
@@ -35,7 +35,8 @@ Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabular
 
 - A box offers only the concepts its model field also accepts, so a box for a vocabulary the model field refuses is empty rather than failing on save.
 - The warning is a system check that reads every model form imported by the URL configuration.
-- Box labels come from each vocabulary's name. There is no argument to override them yet.
+- A box with an empty help text of its own shows the vocabulary's definition, so there is no way yet to show no help text under a box whose vocabulary has a definition.
+- The whole field is required when any box is.
 - A box's help text is the vocabulary's `skos:definition`, falling back to `dcterms:description`, in the active language where there is one.
 - When a single-choice box's vocabulary already holds several concepts, the box shows the first and the rest are kept.
 - The field is optional unless `required=True` is passed.
@@ -44,11 +45,12 @@ Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabular
 
 - No tests and no review.
 - Styling belongs to the project, not this package. The demo's own template override works round the clipped results and the visible status line until django-mvp-forms styles these widgets: https://github.com/django-mvp/django-mvp-forms/issues/286 and https://github.com/django-mvp/django-mvp-forms/issues/285.
+- A required box that is empty shows Django's generic "Enter a complete value", which doesn't name the box.
 - The check can't see forms the URL configuration never imports.
 - Lint is not clean (missing docstrings on the demo views).
 
 ## Decisions
 
 - 2026-12-03: The package ships no styling for its widgets: only the mechanics, such as which endpoint a box searches. django-mvp-forms provides styled widgets for these fields.
-- 2026-12-03: A developer chooses the widget for each vocabulary, so one vocabulary can take a single concept while the others take several, inside one multi-concept database field.
-- 2026-12-03: Each box's help text is its vocabulary's definition.
+- 2026-12-03: A developer declares a form field per vocabulary, keyed by the vocabulary, following Django's `MultiValueField` sub-fields. One way to customise a box: how many concepts it takes, its label, its help text, whether it's required, and its widget. Undeclared boxes fill everything in from the vocabulary.
+- 2026-12-03: A box's label and help text default to its vocabulary's name and definition.
