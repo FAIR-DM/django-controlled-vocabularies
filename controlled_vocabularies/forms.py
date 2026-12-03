@@ -4,7 +4,7 @@ import copy
 from urllib.parse import urlencode
 
 from django import forms
-from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
+from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured, ValidationError
 from django.urls import NoReverseMatch
 from django.utils.html import escape
 from django.utils.translation import get_language
@@ -261,6 +261,15 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             isinstance(widget, TomSelectModelMultipleWidget) for widget in self.widgets
         ]
 
+    def use_required_attribute(self, initial):
+        """Leave ``required`` off every box.
+
+        The search box hides the select it fills, so the browser's own check on a required
+        select stops the form with nothing on screen. The field reports an empty required
+        box under the box instead.
+        """
+        return False
+
     def decompress(self, value):
         """Sort a field's concepts into boxes."""
         return split_by_vocabulary(value, self.vocabulary_uris, self.multiple)[0]
@@ -291,12 +300,20 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
                 help_text = own or definition
             box_attrs = dict(subwidget["attrs"])
             box_id = box_attrs.get("id", "")
+            errors = getattr(widget, "box_errors", [])
+            described_by = []
+            if errors and box_id:
+                described_by.append(f"{box_id}_error")
+                box_attrs["aria-invalid"] = "true"
             if help_text and box_id:
-                box_attrs["aria-describedby"] = f"{box_id}_helptext"
+                described_by.append(f"{box_id}_helptext")
+            if described_by:
+                box_attrs["aria-describedby"] = " ".join(described_by)
             boxes.append(
                 {
                     "label": label,
                     "help_text": help_text,
+                    "errors": errors,
                     "uri": uri,
                     "id": box_id,
                     "html": widget.render(
@@ -382,6 +399,17 @@ def box_field(field):
     return copy.deepcopy(field)
 
 
+class ConceptsByVocabularyBoundField(forms.BoundField):
+    """A bound field whose error list leaves out the errors each box shows itself."""
+
+    @property
+    def errors(self):
+        """Return the field's errors, without those that belong to one box."""
+        errors = self.form.errors.get(self.name)
+        own = [error for error in (errors.as_data() if errors else []) if error.code != "box"]
+        return self.form.error_class(own, renderer=self.form.renderer)
+
+
 class ConceptsByVocabularyField(forms.MultiValueField):
     """Choose concepts for one concept field from a separate search box per vocabulary.
 
@@ -397,8 +425,8 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             :class:`ConceptChoiceField` box takes one concept, a
             :class:`MultiConceptChoiceField` box several. The field's ``label`` and
             ``help_text`` replace the vocabulary's name and definition; a ``help_text``
-            of ``False`` shows none. A required field makes its box required, and an
-            empty required box is reported by name. A vocabulary not named here gets an optional
+            of ``False`` shows none. A required field makes its box required. Each
+            box shows its own errors, and an empty required box is reported by name. A vocabulary not named here gets an optional
             ``MultiConceptChoiceField``.
         **kwargs: Passed to ``MultiValueField``. ``required`` defaults to whether any box
             is required.
@@ -438,16 +466,57 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             field.widget = widget
             widget.box_label = field.label
             widget.box_help_text = field.help_text
+            widget.box_errors = []
+
+    def box_name(self, uri, field):
+        """Return the name a box is shown under: its field's label, else its vocabulary's."""
+        return field.label or vocabulary_details([uri]).get(uri, (uri, ""))[0]
+
     def clean(self, value):
-        """Name the box in the message for a required box left empty."""
-        names = vocabulary_details(self.vocabulary_uris)
-        generic = self.error_messages["incomplete"]
-        for uri, field in zip(self.vocabulary_uris, self.fields, strict=True):
-            if field.error_messages.get("incomplete") in (generic, getattr(field, "box_incomplete", None)):
-                label = field.label or names.get(uri, (uri, ""))[0]
-                field.box_incomplete = _("Choose a concept in %(box)s.") % {"box": label}
-                field.error_messages["incomplete"] = field.box_incomplete
-        return super().clean(value)
+        """Clean box by box, keeping each box's errors for the box to show under itself.
+
+        Follows ``MultiValueField.clean``. An error that belongs to one box is raised on
+        the field with the code ``"box"``, so the form is invalid and ``form.errors`` lists
+        it, while the field's own error list leaves it to the box.
+        """
+        for widget in self.widget.widgets:
+            widget.box_errors = []
+        if self.disabled and not isinstance(value, list):
+            value = self.widget.decompress(value)
+        if not isinstance(value, (list, tuple)) and value:
+            raise ValidationError(self.error_messages["invalid"], code="invalid")
+        if not value or all(v in self.empty_values for v in value):
+            if self.required:
+                raise ValidationError(self.error_messages["required"], code="required")
+            return self.compress([])
+        clean_data, errors = [], []
+        for index, (uri, field) in enumerate(
+            zip(self.vocabulary_uris, self.fields, strict=True)
+        ):
+            field_value = value[index] if index < len(value) else None
+            if field_value in self.empty_values and field.required:
+                message = field.error_messages["incomplete"]
+                if message == self.error_messages["incomplete"]:
+                    message = _("Choose a concept in %(box)s.") % {
+                        "box": self.box_name(uri, field)
+                    }
+                box_errors = [ValidationError(message, code="box")]
+            else:
+                try:
+                    clean_data.append(field.clean(field_value))
+                    continue
+                except ValidationError as error:
+                    box_errors = [
+                        ValidationError(message, code="box") for message in error.messages
+                    ]
+            field.widget.box_errors = [error.message for error in box_errors]
+            errors.extend(box_errors)
+        if errors:
+            raise ValidationError(errors)
+        out = self.compress(clean_data)
+        self.validate(out)
+        self.run_validators(out)
+        return out
 
     def __deepcopy__(self, memo):
         """Copy the boxes' widgets with the field, and link the copies to their fields."""
@@ -480,7 +549,7 @@ class ConceptsByVocabularyField(forms.MultiValueField):
                 scheme__uri__in=self.vocabulary_uris
             )
         ) + list(Record.objects.filter(uri__in=overflow))
-        return super().get_bound_field(form, field_name)
+        return ConceptsByVocabularyBoundField(form, self, field_name)
 
     def prepare_value(self, value):
         """Sort a field's concepts into boxes, unless they already arrive sorted."""

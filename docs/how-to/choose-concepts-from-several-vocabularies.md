@@ -76,10 +76,19 @@ What the field you declare decides:
   `""` shows the vocabulary's definition. Pass `help_text=False` to show no help text.
 - **Whether the box is required.** A required box must hold a concept before the form saves.
   Like any Django field, a field you declare is required unless you pass `required=False`.
-  An empty required box is reported on the whole field by name, such as "Choose a concept in
-  Main method.". Give the field its own `error_messages={"incomplete": ...}` to word it yourself.
+  An empty required box shows "Choose a concept in Main method." under itself. Give the field
+  its own `error_messages={"incomplete": ...}` to word it yourself. The check runs when the
+  form is submitted: the boxes carry no `required` attribute, because the browser's own check
+  can't show its message on the select the search box hides.
 - **The search box.** A subclass of either field with its own `widget_class` draws its own
   widget, which is how a project styles its boxes.
+
+## Where errors show
+
+Each box shows its own errors under itself, marks itself `aria-invalid`, and points
+`aria-describedby` at them. They are left out of the field's own error list, so a form template
+doesn't show them twice, but `form.errors` still lists them. An error about the whole field,
+such as "This field is required." when every box is empty, shows with the field as usual.
 
 ## What the form keeps that it doesn't show
 
@@ -99,6 +108,7 @@ reads the forms your URL configuration imports.
 ## Style the boxes
 
 The package draws plain, unstyled markup: a `<div data-concepts-by-vocabulary>` holding one
-`<div data-vocabulary="…">` per box, each with a `<label>`, the search box, and the definition.
+`<div data-vocabulary="…">` per box, each with a `<label>`, the search box, a list of its errors,
+and the definition. A box with errors has a `data-invalid` attribute.
 Style that markup in your own stylesheet, or override the template
 `controlled_vocabularies/widgets/concepts_by_vocabulary.html` in your project.

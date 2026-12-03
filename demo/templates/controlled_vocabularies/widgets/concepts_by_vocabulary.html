@@ -8,12 +8,14 @@
   [data-concepts-by-vocabulary] .ts-wrapper { overflow: visible; }
   [data-concepts-by-vocabulary] .ts-wrapper.dropdown-active { z-index: 50; }
   [data-concepts-by-vocabulary] .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-concepts-by-vocabulary] [data-invalid] .ts-control { border-color: var(--color-error); }
 </style>
 <div class="flex flex-col gap-3 w-full" data-concepts-by-vocabulary>
   {% for box in widget.boxes %}
-    <div class="flex flex-col gap-1" data-vocabulary="{{ box.uri }}">
+    <div class="flex flex-col gap-1" data-vocabulary="{{ box.uri }}"{% if box.errors %} data-invalid{% endif %}>
       <label class="label text-sm" for="{{ box.id }}">{{ box.label }}</label>
       {{ box.html }}
+      {% if box.errors %}<ul id="{{ box.id }}_error" class="text-xs text-error">{% for error in box.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
       {% if box.help_text %}<div class="label text-xs whitespace-normal" id="{{ box.id }}_helptext">{{ box.help_text }}</div>{% endif %}
     </div>
   {% endfor %}

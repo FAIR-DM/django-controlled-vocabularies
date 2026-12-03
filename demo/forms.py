@@ -21,7 +21,7 @@ class DatasetForm(forms.ModelForm):
     keywords = ConceptsByVocabularyField(
         [DISCIPLINES, METHODS, REGIONS],
         fields={
-            METHODS: ConceptChoiceField(label="Main method", required=False),
+            METHODS: ConceptChoiceField(label="Main method"),
             REGIONS: MultiConceptChoiceField(
                 required=False, help_text="Where the data was collected."
             ),
