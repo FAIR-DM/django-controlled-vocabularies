@@ -1,6 +1,6 @@
 # ADR 0008 — The concept search endpoint carries no permission rule
 
-**Status:** accepted
+**Status:** accepted. One sentence is superseded for a search that names a vocabulary and no field: see ADR 0029.
 
 ## Decision
 

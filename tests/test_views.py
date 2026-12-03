@@ -342,6 +342,77 @@ class TestConceptAutocompleteRestrictionFromDeclaration:
 
 
 @pytest.mark.django_db
+class TestConceptAutocompleteNarrowedToAVocabulary:
+    def get(self, **params):
+        return Client().get(
+            reverse("controlled_vocabularies:concept-autocomplete"), params
+        )
+
+    def test_with_no_field_named_it_returns_that_vocabularys_concepts_only(self):
+        scheme = ConceptSchemeFactory()
+        wanted = RecordFactory(scheme=scheme, label="Granite rock")
+        RecordFactory(scheme=ConceptSchemeFactory(), label="Granite ore")
+
+        response = self.get(q="Granite", vocabulary=scheme.uri)
+
+        assert result_uris(response) == [wanted.uri]
+
+    def test_with_no_field_named_it_never_returns_a_collection(self):
+        scheme = ConceptSchemeFactory()
+        collection, members = collection_with_members(scheme=scheme)
+
+        response = self.get(vocabulary=scheme.uri)
+
+        assert collection.uri not in result_uris(response)
+        assert set(result_uris(response)) == {member.uri for member in members}
+
+    def test_on_top_of_a_named_field_it_narrows_to_one_of_the_fields_vocabularies(
+        self,
+    ):
+        rock_scheme = ConceptSchemeFactory(name="Rock type")
+        wanted = RecordFactory(scheme=rock_scheme, label="Basalt rock")
+        RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"), label="Basalt ore")
+
+        response = self.get(
+            q="Basalt",
+            field=field_reference(Borehole, "dominant_material"),
+            vocabulary=rock_scheme.uri,
+        )
+
+        assert result_uris(response) == [wanted.uri]
+
+    def test_a_named_fields_restriction_still_applies(self):
+        scheme = ConceptSchemeFactory(name="Fossil")
+        RecordFactory(scheme=scheme, label="Basalt fossil")
+
+        response = self.get(
+            q="Basalt",
+            field=field_reference(Borehole, "dominant_material"),
+            vocabulary=scheme.uri,
+        )
+
+        assert result_uris(response) == []
+
+    @pytest.mark.parametrize(
+        "reference", ["nothing.here.field", "garbage", "testapp.specimen.name"]
+    )
+    def test_a_field_reference_that_resolves_to_nothing_returns_nothing(
+        self, reference
+    ):
+        scheme = ConceptSchemeFactory()
+        RecordFactory(scheme=scheme)
+
+        response = self.get(field=reference, vocabulary=scheme.uri)
+
+        assert result_uris(response) == []
+
+    def test_without_a_vocabulary_or_a_field_it_returns_nothing(self):
+        RecordFactory()
+
+        assert result_uris(self.get()) == []
+
+
+@pytest.mark.django_db
 class TestConceptAutocompleteRefusalDisclosesNothing:
     def get(self, **params):
         return Client().get(
