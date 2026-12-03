@@ -97,8 +97,9 @@ class Command(BaseCommand):
             default=False,
             help=str(
                 _(
-                    "Download every vocabulary again without consulting the copies kept in "
-                    "CONTROLLED_VOCABULARIES_CACHE_DIR, and keep what is downloaded."
+                    "Download every vocabulary again without consulting the copies "
+                    "kept in CONTROLLED_VOCABULARIES_CACHE_DIR, and keep what is "
+                    "downloaded."
                 )
             ),
         )
@@ -293,8 +294,9 @@ class Command(BaseCommand):
     ) -> ImportReport:
         """Fetch ``source`` when it is an address, and import it.
 
-        A fetch goes through the cache when ``CONTROLLED_VOCABULARIES_CACHE_DIR`` names one,
-        and a cached copy imported because the fetch failed is reported on stderr.
+        A fetch goes through the cache when ``CONTROLLED_VOCABULARIES_CACHE_DIR``
+        names one, and a cached copy imported because the fetch failed is reported on
+        stderr.
 
         Args:
             source: A local path or an http(s) address.
@@ -313,7 +315,8 @@ class Command(BaseCommand):
                 self.stderr.write(
                     str(
                         _(
-                            "%(reason)s The copy cached %(age)s ago was imported instead."
+                            "%(reason)s The copy cached %(age)s ago was imported "
+                            "instead."
                         )
                     )
                     % {

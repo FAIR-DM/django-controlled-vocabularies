@@ -31,7 +31,8 @@ default, and nothing is kept between runs.
 CONTROLLED_VOCABULARIES_CACHE_DIR = BASE_DIR / ".vocabulary-cache"
 ```
 
-The directory is created on first use. [Keeping fetched vocabularies between
+The directory is created on first use. Code of your own reads the setting with
+`controlled_vocabularies.conf.get_cache_dir()`, which returns `None` when it is not set. [Keeping fetched vocabularies between
 runs](../how-to/load-the-vocabularies-your-site-uses.md#keeping-fetched-vocabularies-between-runs)
 covers what a run does with it.
 

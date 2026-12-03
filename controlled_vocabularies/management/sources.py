@@ -147,11 +147,11 @@ class CachedCopy:
 
 
 class SourceCache:
-    """The documents ``sync_vocabularies`` fetched, kept between runs under their address.
+    """The documents ``sync_vocabularies`` fetched, kept between runs by address.
 
-    Each address has a body file and a metadata file, named by a hash of the address. Both
-    are written to a temporary file first and moved into place, so a run reading the
-    directory alongside another never sees half a file.
+    Each address has a body file and a metadata file, named by a hash of the
+    address. Both are written to a temporary file first and moved into place, so a
+    run reading the directory alongside another never sees half a file.
 
     Args:
         directory: Where the copies are kept. It is created on first use.
@@ -193,7 +193,7 @@ class SourceCache:
         )
 
     def temporary_file(self) -> tuple[int, str]:
-        """Open a temporary file in the cache directory, creating the directory if needed.
+        """Open a temporary file in the cache directory, creating it if needed.
 
         Returns:
             What :func:`tempfile.mkstemp` returns.
@@ -250,7 +250,8 @@ class SourceResolver:
         source: The raw ``source`` argument: a local path or an http(s) URL.
         serialization: The serialization named with ``--format``, if any.
         cache: Where to keep fetched documents between runs, if anywhere.
-        refresh: Fetch afresh without consulting :attr:`cache`, and keep the result in it.
+        refresh: Fetch afresh without consulting :attr:`cache`, then keep the
+            result in it.
 
     Attributes:
         fallback: Set when the fetch failed and the cached copy was imported instead.
@@ -351,10 +352,11 @@ class SourceResolver:
     def fetch(self) -> Fetched:
         """Fetch :attr:`source`, through :attr:`cache` when there is one.
 
-        With a copy cached, the request asks whether it has changed, and the copy is used
-        when the server says it has not. It is also used when the server cannot be reached,
-        answers with a server error, or the transfer fails, and :attr:`fallback` records
-        why. Any other refusal, such as a 404, is never masked by the copy.
+        With a copy cached, the request asks whether it has changed, and the copy is
+        used when the server says it has not. It is also used when the server cannot be
+        reached, answers with a server error, or the transfer fails, and
+        :attr:`fallback` records why. Any other refusal, such as a 404, is never masked
+        by the copy.
 
         Returns:
             The fetched or cached document, with its media type and final URL.
@@ -410,10 +412,12 @@ class SourceResolver:
         """Keep a fetched document in :attr:`cache`, when there is one.
 
         Args:
-            copy: The document. A freshly fetched one is moved out of its temporary file.
+            copy: The document. A freshly fetched one is moved out of its temporary
+                file.
 
         Returns:
-            The file now holding the body: the cached one, or the same one with no cache.
+            The file now holding the body: the cached one, or the same one with no
+            cache.
         """
         if self.cache is None:
             return copy.path
@@ -423,7 +427,9 @@ class SourceResolver:
         return body
 
     def fall_back(self, cached: CachedCopy, error: CommandError) -> Fetched:
-        """Use the cached copy because the fetch failed, recording why in :attr:`fallback`.
+        """Use the cached copy because the fetch failed, recording why.
+
+        The reason is kept in :attr:`fallback`.
 
         Args:
             cached: The copy to use.
@@ -436,9 +442,10 @@ class SourceResolver:
         return cached.fetched()
 
     def download(self, response: HTTPResponse) -> Fetched:
-        """Read a response's body to a temporary file under a byte ceiling and a deadline.
+        """Read a response's body to a temporary file, under a size cap and a deadline.
 
-        The file is in :attr:`cache`'s directory when there is one, so keeping it is a move.
+        The file is in :attr:`cache`'s directory when there is one, so keeping it is a
+        move.
 
         Args:
             response: The open response.
@@ -451,8 +458,9 @@ class SourceResolver:
             TransferFailed: Reading the body failed or took too long.
         """
         content_type = response.headers.get_content_type()
-        # The final URL is the base a relative identifier resolves against
-        # (RFC 3986 section 5.1.3, docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
+        # The final URL is the base a relative identifier resolves against (RFC 3986
+        # section 5.1.3,
+        # docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
         final_url = response.url
         if self.cache is None:
             fd, name = tempfile.mkstemp()
@@ -474,7 +482,8 @@ class SourceResolver:
                     raise CommandError(
                         str(
                             _(
-                                "'%(source)s' exceeded the maximum response size and was abandoned."
+                                "'%(source)s' exceeded the maximum response size "
+                                "and was abandoned."
                             )
                         )
                         % {"source": self.source}
@@ -483,7 +492,8 @@ class SourceResolver:
                     raise TransferFailed(
                         str(
                             _(
-                                "'%(source)s' took too long to transfer and was abandoned."
+                                "'%(source)s' took too long to transfer and was "
+                                "abandoned."
                             )
                         )
                         % {"source": self.source}

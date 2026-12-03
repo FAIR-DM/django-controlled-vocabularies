@@ -179,6 +179,12 @@ DEP003 = ["controlled_vocabularies"]
 django-mvp = "mvp"
 django-filter = "django_filters"
 
+[tool.forge.docs]
+# The classes here are how the import_skos and sync_vocabularies commands fetch a
+# source and keep it between runs. They are not an interface a project calls: what a
+# developer uses is documented on the commands' how-to pages and the settings page.
+exempt-paths = ["controlled_vocabularies/management/sources.py"]
+
 [tool.forge.conformance]
 # The subject of each of these four is not a Python module under
 # controlled_vocabularies/ui/, so the testing standard's mirror rule has nothing to
