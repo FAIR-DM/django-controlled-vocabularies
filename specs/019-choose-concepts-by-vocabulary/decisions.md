@@ -32,3 +32,11 @@ The search widget hides the `<select>` it fills. A browser refuses to submit a f
 **Why:** FR-014 and ADR 0029 make the endpoint read `vocabulary=` on top of a named field's restriction. The old assertion said the endpoint never reads it, which no longer holds. Its point, that a request can't reach concepts outside the declaration, still holds and is what the rewritten test asserts.
 
 **Revisit if:** the endpoint ever lets a request name a vocabulary in place of a field's restriction, not inside it.
+
+## D-T004: `ConceptScheme.definition()` picks the language itself
+
+**Decision:** `definition()` chooses the entry by the active language, then the vocabulary's default language, then the entry with no language, in `models.py`. It does not call `PropertyRows.in_reading_language`, as the design review asked.
+
+**Why:** `tests/test_ui/test_architecture.py` forbids any core module importing `controlled_vocabularies.ui`, and a call-time import still counts. Both the architecture test and `PropertyRows.in_reading_language`'s own tests must stay unchanged, so the rule was copied rather than shared.
+
+**Revisit if:** the reading-language rule moves into the core (a method on `Resource`) with `PropertyRows` delegating to it, which removes the copy.

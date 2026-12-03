@@ -359,15 +359,19 @@ class ConceptScheme(Resource):
             language, else in the vocabulary's default language, else the entry that
             carries no language. Empty when it has neither.
         """
-        # Imported here: the browsing pages' module imports these models.
-        from controlled_vocabularies.ui.rows import PropertyRows
-
+        language = get_language() or ""
         for curie in ("skos:definition", "dcterms:description"):
-            entries = PropertyRows.in_reading_language(
-                self.values(curie), get_language() or "", self.default_language
-            )
+            entries = [e for e in self.values(curie) if "@value" in e]
+            for wanted in (language, self.default_language):
+                found = [
+                    e
+                    for e in entries
+                    if wanted and e.get("@language", "").lower() == wanted.lower()
+                ]
+                if found:
+                    return str(found[0]["@value"])
             for entry in entries:
-                if "@value" in entry:
+                if "@language" not in entry:
                     return str(entry["@value"])
         return ""
 

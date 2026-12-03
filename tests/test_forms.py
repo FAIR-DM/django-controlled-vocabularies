@@ -612,6 +612,21 @@ class TestConceptsByVocabularyFieldDrawing:
         assert "Gesteinsarten." in html
         assert "Kinds of rock." not in html
 
+    def test_a_language_with_no_definition_falls_back_to_the_default_then_to_no_language(
+        self,
+    ):
+        default = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+        plain = ConceptSchemeFactory(
+            data=labelled(
+                "Mineral", "en", {"skos:definition": [{"@value": "Kinds of mineral."}]}
+            ),
+            default_language="en",
+        )
+
+        with translation.override("fr"):
+            assert default.definition() == "Kinds of rock."
+            assert plain.definition() == "Kinds of mineral."
+
     def test_a_vocabulary_not_in_the_database_is_labelled_with_its_uri_and_offers_nothing(
         self,
     ):
