@@ -342,8 +342,8 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             scheme: The box's vocabulary, or ``None`` when it is not loaded.
 
         Returns:
-            The declared help text. When that is empty, the vocabulary's definition. When
-            it is ``False`` or ``None``, nothing.
+            The declared help text. When that is empty, the vocabulary's definition.
+            When it is ``False`` or ``None``, nothing.
         """
         declared = getattr(widget, "box_help_text", "")
         if declared is False or declared is None:
