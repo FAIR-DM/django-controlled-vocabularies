@@ -1,0 +1,8 @@
+<c-list.row>
+  <div class="list-col-grow min-w-0">
+    <a href="{% url 'dataset-detail' object.pk %}" class="link link-hover font-medium">{{ object.name }}</a>
+    <div class="text-sm text-base-content/70">
+      {% for concept in object.keywords.all %}{{ concept.display_label }}{% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}
+    </div>
+  </div>
+</c-list.row>

@@ -58,7 +58,8 @@ INSTALLED_APPS = [
     # Serves docs/ as the demo's own pages, from the build `manage.py build_docs` writes.
     "mvp_sphinx",
     "daisy_cotton",
-    # Stacks the layout, card and dialog parts django-mvp draws with; below daisy_cotton.
+    # Stacks the layout, card and dialog parts django-mvp draws with.
+    # Below daisy_cotton.
     "mvp_layout",
     "crispy_forms",
     # Ahead of django_tomselect, so mvp_forms' template for its widget is the one found.

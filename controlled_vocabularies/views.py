@@ -82,6 +82,9 @@ class ConceptAutocompleteView(AutocompleteModelView):
             which is indistinguishable from a search that matched nothing.
         """
         field = self.declared_field()
+        vocabulary = self.request.GET.get("vocabulary")
+        if vocabulary:
+            return self.restrict_to_vocabulary(queryset, field, vocabulary)
         if field is None:
             return queryset.none()
         # The mixin is not a RelatedField, so mypy cannot see get_limit_choices_to() after narrowing.
@@ -93,6 +96,36 @@ class ConceptAutocompleteView(AutocompleteModelView):
         # than sorting every concept of the vocabulary first.
         schemes = ConceptScheme.objects.filter(uri__in=field.vocabulary_uris())
         return queryset.filter(scheme__in=list(schemes.values_list("pk", flat=True)))
+
+    def restrict_to_vocabulary(
+        self, queryset: QuerySet, field: ConceptFieldMixin | None, vocabulary: str
+    ) -> QuerySet:
+        """Narrow a queryset to one vocabulary named in the request.
+
+        Args:
+            queryset: The records to narrow.
+            field: The declared field the request names, or ``None`` if it names none.
+            vocabulary: The URI of the vocabulary to search.
+
+        Returns:
+            With a field, the field's restriction narrowed to the vocabulary. With no
+            field, the vocabulary's concepts, never a collection. A ``field``
+            reference that does not resolve returns nothing.
+        """
+        if field is not None:
+            # The mixin is not a RelatedField: mypy cannot see get_limit_choices_to().
+            restriction = field.get_limit_choices_to()  # type: ignore[attr-defined]
+            queryset = queryset.complex_filter(restriction)
+        elif self.request.GET.get("field"):
+            return queryset.none()
+        else:
+            queryset = queryset.filter(type=Record.Type.CONCEPT)
+        # By id rather than through the join, for the same reason as above: PostgreSQL
+        # can then read a page off the record index in its sort order.
+        schemes = ConceptScheme.objects.filter(uri=vocabulary).values_list(
+            "pk", flat=True
+        )
+        return queryset.filter(scheme__in=list(schemes))
 
     def order_queryset(self, queryset: QuerySet) -> QuerySet:
         """Order by an ordered collection's own sequence while the search box is empty."""

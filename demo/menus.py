@@ -18,6 +18,11 @@ docs.menu.append(
                 view_name="controlled_vocabularies_ui:vocabulary-list",
                 extra_context={"label": "Vocabularies"},
             ),
+            MenuItem(
+                name="datasets",
+                view_name="dataset-list",
+                extra_context={"label": "Datasets"},
+            ),
         ],
     )
 )

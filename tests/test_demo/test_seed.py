@@ -28,11 +28,16 @@ def record_counts():
 
 @pytest.mark.django_db
 class TestSeedDemo:
-    def test_both_vocabularies_exist_with_their_records_after_one_run(self):
+    def test_every_vocabulary_exists_with_its_records_after_one_run(self):
         run_seed_demo()
 
-        assert ConceptScheme.objects.count() == 2
-        assert set(record_counts()) == {AUTHORED_NAME, IMPORTED_NAME}
+        assert ConceptScheme.objects.count() == 4
+        assert set(record_counts()) == {
+            AUTHORED_NAME,
+            IMPORTED_NAME,
+            "Earth Science Disciplines",
+            "Study Regions",
+        }
         assert all(count > 0 for count in record_counts().values())
 
     def test_a_second_run_returns_the_same_counts(self):

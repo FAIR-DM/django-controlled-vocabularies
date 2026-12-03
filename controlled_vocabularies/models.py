@@ -12,6 +12,7 @@ from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
 from controlled_vocabularies import conf
+from controlled_vocabularies._language import entries_in_reading_language
 
 if TYPE_CHECKING:
     import rdflib
@@ -350,6 +351,25 @@ class ConceptScheme(Resource):
     def __str__(self) -> str:
         """Return the vocabulary's name."""
         return self.display_label() or self.uri
+
+    def definition(self) -> str:
+        """Return the vocabulary's definition in the reading language.
+
+        Returns:
+            Its ``skos:definition``, else its ``dcterms:description``, in the active
+            language, else in the vocabulary's default language, else the entry that
+            carries no language. Empty when it has neither.
+        """
+        # With no active language the default is read twice, which no entry notices.
+        language = get_language() or self.default_language
+        for curie in ("skos:definition", "dcterms:description"):
+            entries = [e for e in self.values(curie) if "@value" in e]
+            shown = entries_in_reading_language(
+                entries, language, self.default_language
+            )
+            if shown:
+                return str(shown[0]["@value"])
+        return ""
 
     def minted_uri(self) -> str:
         """Return the URI for a vocabulary authored on this site.

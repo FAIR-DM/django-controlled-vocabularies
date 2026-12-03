@@ -106,7 +106,7 @@ interface.
 
 ### R3 — Concept consumption field
 
-*delivered in [#86](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/86), [#87](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/87), [#88](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/88), [#89](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/89), [#111](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/111), [#164](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/164), [#220](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/220), [#222](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/222) · advances G2.*
+*delivered in [#86](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/86), [#87](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/87), [#88](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/88), [#89](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/89), [#111](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/111), [#164](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/164), [#220](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/220), [#222](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/222), [#268](https://github.com/FAIR-DM/django-controlled-vocabularies/issues/268) · advances G2.*
 
 A Django project attaches controlled-vocabulary concepts to its own models as first-class data.
 `ConceptField` attaches one concept and `MultiConceptField` several, each restricted to the

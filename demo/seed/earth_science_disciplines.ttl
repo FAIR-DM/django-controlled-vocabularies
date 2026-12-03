@@ -1,0 +1,32 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+# Seed for the dataset pages' keyword boxes: a small keyword vocabulary of the
+# disciplines a dataset belongs to.
+
+<http://example.org/earth-science-disciplines/>
+    a skos:ConceptScheme ;
+    skos:prefLabel "Earth Science Disciplines"@en ;
+    dcterms:description "The fields of study a geoscience dataset belongs to."@en ;
+    skos:hasTopConcept
+        <http://example.org/earth-science-disciplines/geology>,
+        <http://example.org/earth-science-disciplines/geophysics>,
+        <http://example.org/earth-science-disciplines/geochemistry>,
+        <http://example.org/earth-science-disciplines/hydrology>,
+        <http://example.org/earth-science-disciplines/oceanography>,
+        <http://example.org/earth-science-disciplines/atmospheric-science> .
+
+<http://example.org/earth-science-disciplines/geology> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:topConceptOf <http://example.org/earth-science-disciplines/> ; skos:prefLabel "Geology"@en .
+<http://example.org/earth-science-disciplines/petrology> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geology> ; skos:prefLabel "Petrology"@en .
+<http://example.org/earth-science-disciplines/structural-geology> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geology> ; skos:prefLabel "Structural geology"@en .
+<http://example.org/earth-science-disciplines/stratigraphy> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geology> ; skos:prefLabel "Stratigraphy"@en .
+<http://example.org/earth-science-disciplines/geophysics> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:topConceptOf <http://example.org/earth-science-disciplines/> ; skos:prefLabel "Geophysics"@en .
+<http://example.org/earth-science-disciplines/seismology> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geophysics> ; skos:prefLabel "Seismology"@en .
+<http://example.org/earth-science-disciplines/geothermics> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geophysics> ; skos:prefLabel "Geothermics"@en ; skos:altLabel "Heat flow"@en .
+<http://example.org/earth-science-disciplines/paleomagnetism> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geophysics> ; skos:prefLabel "Paleomagnetism"@en .
+<http://example.org/earth-science-disciplines/geochemistry> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:topConceptOf <http://example.org/earth-science-disciplines/> ; skos:prefLabel "Geochemistry"@en .
+<http://example.org/earth-science-disciplines/isotope-geochemistry> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/geochemistry> ; skos:prefLabel "Isotope geochemistry"@en .
+<http://example.org/earth-science-disciplines/hydrology> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:topConceptOf <http://example.org/earth-science-disciplines/> ; skos:prefLabel "Hydrology"@en .
+<http://example.org/earth-science-disciplines/hydrogeology> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:broader <http://example.org/earth-science-disciplines/hydrology> ; skos:prefLabel "Hydrogeology"@en .
+<http://example.org/earth-science-disciplines/oceanography> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:topConceptOf <http://example.org/earth-science-disciplines/> ; skos:prefLabel "Oceanography"@en .
+<http://example.org/earth-science-disciplines/atmospheric-science> a skos:Concept ; skos:inScheme <http://example.org/earth-science-disciplines/> ; skos:topConceptOf <http://example.org/earth-science-disciplines/> ; skos:prefLabel "Atmospheric science"@en .

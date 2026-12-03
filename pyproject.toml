@@ -196,6 +196,7 @@ non-mirror-paths = [
     "tests/test_ui/test_packaging.py",
     "tests/test_ui/test_templates.py",
     "tests/test_demo/test_admin.py",
+    "tests/test_demo/test_datasets.py",
     "tests/test_demo/test_demo.py",
     "tests/test_demo/test_docs.py",
     "tests/test_demo/test_documented_commands.py",

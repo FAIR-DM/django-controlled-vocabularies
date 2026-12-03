@@ -14,7 +14,8 @@ INSTALLED_APPS = [
     # declare a template path wins.
     "mvp",
     "daisy_cotton",
-    # Stacks the layout, card and dialog parts django-mvp draws with; below daisy_cotton.
+    # Stacks the layout, card and dialog parts django-mvp draws with.
+    # Below daisy_cotton.
     "mvp_layout",
     "crispy_forms",
     "mvp_forms",

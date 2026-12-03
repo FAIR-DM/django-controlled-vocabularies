@@ -6,6 +6,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ from django.test.utils import CaptureQueriesContext
 from controlled_vocabularies import checks as checks_module
 from controlled_vocabularies.checks import (
     CHECK_ID,
+    CHECK_ID_BOX_OUTSIDE_MODEL_FIELD,
     CHECK_ID_MISSING_INSTALLED_APP,
     CHECK_ID_MISSING_MIDDLEWARE,
     CHECK_ID_MISSING_RESTRICTION_TARGET,
@@ -28,13 +30,24 @@ from controlled_vocabularies.checks import (
     check_concept_autocomplete_route_included,
     check_concept_field_restriction_targets,
     check_concept_field_vocabularies,
+    check_concepts_by_vocabulary_fields,
     check_django_tomselect_installed,
     check_tomselect_middleware_installed,
 )
+from controlled_vocabularies.forms import ConceptsByVocabularyField
 from controlled_vocabularies.models import Record
 from tests.factories import ConceptSchemeFactory, RecordFactory, collection_with_members
 from tests.i18n_sweep import visit_fields_checks_source
-from tests.testapp.models import CORE_SAMPLES, IGNEOUS, MINERAL, ROCK_TYPE, Specimen
+from tests.testapp.models import (
+    CORE_SAMPLES,
+    IGNEOUS,
+    MINERAL,
+    ROCK_TYPE,
+    Deposit,
+    FieldNote,
+    Photograph,
+    Specimen,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -758,3 +771,137 @@ class TestChecksI18nSweep:
             f"{checks_module.__name__} passes a positional placeholder to a translation call: "
             f"{visitor.positional_placeholders}"
         )
+
+
+class DepositWithAStrayBoxForm(forms.ModelForm):
+    """A box for MINERAL on a field that accepts only ROCK_TYPE."""
+
+    rock_types = ConceptsByVocabularyField([ROCK_TYPE, MINERAL])
+
+    class Meta:
+        model = Deposit
+        fields = ["name", "rock_types"]
+
+
+class DepositWithAcceptedBoxesForm(forms.ModelForm):
+    """Boxes for the one vocabulary the field accepts."""
+
+    rock_types = ConceptsByVocabularyField([ROCK_TYPE])
+
+    class Meta:
+        model = Deposit
+        fields = ["name", "rock_types"]
+
+
+class PhotographWithAnyBoxForm(forms.ModelForm):
+    """Boxes for any vocabulary, on a field that accepts every one."""
+
+    keywords = ConceptsByVocabularyField([ROCK_TYPE, MINERAL])
+
+    class Meta:
+        model = Photograph
+        fields = ["name", "keywords"]
+
+
+class FieldNoteWithBothBoxesForm(forms.ModelForm):
+    """Boxes for both vocabularies the field accepts."""
+
+    keywords = ConceptsByVocabularyField([MINERAL, ROCK_TYPE])
+
+    class Meta:
+        model = FieldNote
+        fields = ["name", "keywords"]
+
+
+class PlainFormWithABoxForm(forms.Form):
+    """A form with no model field behind its box."""
+
+    keywords = ConceptsByVocabularyField([ROCK_TYPE, MINERAL])
+
+
+class DepositWithTwoStrayBoxesForm(forms.ModelForm):
+    """Two boxes for vocabularies the field does not accept."""
+
+    rock_types = ConceptsByVocabularyField([MINERAL, "https://example.org/other"])
+
+    class Meta:
+        model = Deposit
+        fields = ["name", "rock_types"]
+
+
+class TestCheckConceptsByVocabularyFields:
+    @staticmethod
+    def warnings_for(form_class):
+        """Return the W006 warnings the check reports against one form class."""
+        return [
+            warning
+            for warning in check_concepts_by_vocabulary_fields(None)
+            if warning.obj is form_class
+        ]
+
+    def test_warns_once_naming_the_form_the_field_and_the_vocabulary(self):
+        warnings = self.warnings_for(DepositWithAStrayBoxForm)
+
+        assert len(warnings) == 1
+        warning = warnings[0]
+        assert isinstance(warning, django_checks.Warning)
+        assert warning.id == CHECK_ID_BOX_OUTSIDE_MODEL_FIELD
+        # The form and its field read as one reference: the model field has the same
+        # name, so the field alone would be found there.
+        assert "DepositWithAStrayBoxForm.rock_types draws a box" in warning.msg
+        assert MINERAL.uri in warning.msg
+
+    def test_warns_once_for_each_vocabulary_of_one_field(self):
+        warnings = self.warnings_for(DepositWithTwoStrayBoxesForm)
+
+        assert len(warnings) == 2
+        assert {MINERAL.uri in w.msg for w in warnings} == {True, False}
+
+    @pytest.mark.parametrize(
+        "form_class",
+        [
+            DepositWithAcceptedBoxesForm,
+            PhotographWithAnyBoxForm,
+            FieldNoteWithBothBoxesForm,
+            PlainFormWithABoxForm,
+        ],
+    )
+    def test_silent_when_nothing_is_refused(self, form_class):
+        assert self.warnings_for(form_class) == []
+
+    @pytest.mark.django_db
+    def test_reaches_manage_check(self):
+        stderr = io.StringIO()
+
+        call_command("check", stderr=stderr)
+
+        assert CHECK_ID_BOX_OUTSIDE_MODEL_FIELD in stderr.getvalue()
+
+    def test_reads_the_forms_the_url_configuration_imports(self, tmp_path, monkeypatch):
+        (tmp_path / "w006_imported_by_urls.py").write_text(
+            "from django import forms\n"
+            "from controlled_vocabularies.forms import ConceptsByVocabularyField\n"
+            "from tests.testapp.models import Deposit, MINERAL, ROCK_TYPE\n"
+            "class ImportedByUrlsForm(forms.ModelForm):\n"
+            "    rock_types = ConceptsByVocabularyField([ROCK_TYPE, MINERAL])\n"
+            "    class Meta:\n"
+            "        model = Deposit\n"
+            "        fields = ['rock_types']\n"
+            "urlpatterns = []\n"
+        )
+        monkeypatch.syspath_prepend(str(tmp_path))
+        monkeypatch.delitem(sys.modules, "w006_imported_by_urls", raising=False)
+
+        with override_settings(ROOT_URLCONF="w006_imported_by_urls"):
+            names = [
+                warning.obj.__name__
+                for warning in check_concepts_by_vocabulary_fields(None)
+            ]
+
+        assert "ImportedByUrlsForm" in names
+
+    def test_a_broken_url_configuration_does_not_stop_the_check(self):
+        with override_settings(ROOT_URLCONF="no_such_urlconf_for_w006"):
+            warnings = check_concepts_by_vocabulary_fields(None)
+
+        assert any(w.obj is DepositWithAStrayBoxForm for w in warnings)

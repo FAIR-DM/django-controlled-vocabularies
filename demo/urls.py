@@ -5,10 +5,26 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from mvp.mounted import mount
 
+from demo import views
 from demo.mounted import docs
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("datasets/", views.DatasetListView.as_view(), name="dataset-list"),
+    path("datasets/new/", views.DatasetCreateView.as_view(), name="dataset-create"),
+    path(
+        "datasets/<int:pk>/", views.DatasetDetailView.as_view(), name="dataset-detail"
+    ),
+    path(
+        "datasets/<int:pk>/edit/",
+        views.DatasetUpdateView.as_view(),
+        name="dataset-update",
+    ),
+    path(
+        "datasets/<int:pk>/methods/",
+        views.DatasetMethodsView.as_view(),
+        name="dataset-methods",
+    ),
     path("browse/", include("controlled_vocabularies.ui.urls")),
     # The endpoint behind the concept search control, which the package's system checks warn about
     # when a project never mounts it.

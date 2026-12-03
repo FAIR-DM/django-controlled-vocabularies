@@ -1,30 +1,47 @@
 """Tests for controlled_vocabularies.forms."""
 
+import copy
 import inspect
 from pathlib import Path
 
 import pytest
 from django import forms
+from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory, override_settings
 from django.utils import translation
+from django.utils.datastructures import MultiValueDict
 from django.utils.functional import Promise
 from django_tomselect.middleware import TomSelectMiddleware
 
 from controlled_vocabularies import forms as forms_module
-from controlled_vocabularies.forms import ConceptChoiceField, MultiConceptChoiceField
+from controlled_vocabularies.forms import (
+    ConceptChoiceField,
+    ConceptsByVocabularyField,
+    ConceptWidget,
+    MultiConceptChoiceField,
+)
 from tests.factories import (
     ConceptSchemeFactory,
     OutcropFactory,
     RecordFactory,
     SampleFactory,
     collection_with_members,
+    labelled,
 )
 from tests.i18n_sweep import visit_fields_checks_source
-from tests.testapp.models import CoreSample, Deposit, Outcrop, Sample
+from tests.testapp.models import (
+    MINERAL,
+    ROCK_TYPE,
+    CoreSample,
+    Deposit,
+    FieldNote,
+    Outcrop,
+    Sample,
+)
 
 
 def rendered_under_an_ambient_request(build):
@@ -78,6 +95,12 @@ class OutcropForm(forms.ModelForm):
     class Meta:
         model = Outcrop
         fields = ["name", "minerals"]
+
+
+class FieldNoteForm(forms.ModelForm):
+    class Meta:
+        model = FieldNote
+        fields = ["keywords"]
 
 
 class CoreSampleForm(forms.ModelForm):
@@ -398,6 +421,742 @@ class TestDisplayingAnAttachedConceptLeavesValidationNarrow:
 
         assert "get_queryset" not in widget.__dict__
         assert not widget.get_queryset().filter(pk=foreign.pk).exists()
+
+
+@pytest.mark.django_db
+class TestConceptWidgetNarrowedToOneVocabulary:
+    def test_with_a_model_field_it_offers_that_vocabularys_concepts_the_field_accepts(
+        self,
+    ):
+        rock_scheme = ConceptSchemeFactory(name="Rock type")
+        wanted = RecordFactory(scheme=rock_scheme)
+        RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        widget = FieldNoteForm().fields["keywords"].widget
+        widget.vocabulary = rock_scheme.uri
+
+        assert list(widget.get_queryset()) == [wanted]
+
+    def test_the_model_fields_own_restriction_still_applies(self):
+        mineral_scheme = ConceptSchemeFactory(name="Mineral")
+        RecordFactory(scheme=mineral_scheme)
+        widget = DepositForm().fields["rock_types"].widget
+        widget.vocabulary = mineral_scheme.uri
+
+        assert not widget.get_queryset().exists()
+
+    def test_without_a_model_field_it_offers_that_vocabularys_concepts(self):
+        scheme = ConceptSchemeFactory()
+        wanted = RecordFactory(scheme=scheme)
+        RecordFactory()
+        widget = MultiConceptChoiceField().widget
+        widget.vocabulary = scheme.uri
+
+        assert list(widget.get_queryset()) == [wanted]
+
+    def test_without_a_vocabulary_or_a_model_field_it_offers_nothing(self):
+        RecordFactory()
+
+        assert not MultiConceptChoiceField().widget.get_queryset().exists()
+
+    def test_its_autocomplete_params_carry_the_vocabulary(self):
+        widget = MultiConceptChoiceField().widget
+        widget.vocabulary = "https://example.org/rocks"
+
+        assert "vocabulary=https%3A%2F%2Fexample.org%2Frocks" in (
+            widget.get_autocomplete_params()
+        )
+
+    def test_a_widget_without_a_vocabulary_is_unchanged(self):
+        widget = DepositForm().fields["rock_types"].widget
+
+        assert widget.get_autocomplete_params() == ("field=testapp.deposit.rock_types")
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldBuilding:
+    rocks = "https://example.org/vocabularies/rock-type"
+    minerals = "https://example.org/vocabularies/mineral"
+
+    def test_it_builds_one_optional_box_per_vocabulary_in_order_each_narrowed(self):
+        field = ConceptsByVocabularyField([self.minerals, self.rocks])
+
+        assert [type(box) for box in field.fields] == [MultiConceptChoiceField] * 2
+        assert [box.required for box in field.fields] == [False, False]
+        assert [box.widget.vocabulary for box in field.fields] == [
+            self.minerals,
+            self.rocks,
+        ]
+        assert field.widget.widgets == [box.widget for box in field.fields]
+
+    def test_a_vocabulary_is_named_by_uri_or_by_an_object_with_a_uri(self):
+        field = ConceptsByVocabularyField([ROCK_TYPE, self.minerals])
+
+        assert [box.widget.vocabulary for box in field.fields] == [
+            self.rocks,
+            self.minerals,
+        ]
+
+    def test_a_vocabulary_listed_twice_is_refused(self):
+        with pytest.raises(ImproperlyConfigured):
+            ConceptsByVocabularyField([ROCK_TYPE, self.rocks])
+
+    def test_building_it_runs_no_query(self, django_assert_num_queries):
+        with django_assert_num_queries(0):
+            ConceptsByVocabularyField([self.rocks, self.minerals])
+
+    def test_a_declared_field_is_copied_and_narrowed_and_makes_the_field_required(self):
+        declared = ConceptChoiceField(required=True)
+        field = ConceptsByVocabularyField(
+            [self.rocks, self.minerals], fields={ROCK_TYPE: declared}
+        )
+
+        assert field.fields[0] is not declared
+        assert isinstance(field.fields[0], ConceptChoiceField)
+        assert field.fields[0].widget.vocabulary == self.rocks
+        assert declared.widget.vocabulary is None
+        assert field.required is True
+
+    def test_a_declared_fields_widget_that_is_not_a_concept_widget_is_left_alone(self):
+        class OtherWidget(forms.Select):
+            """Stands in for a widget that is not one of the package's own."""
+
+        declared = ConceptChoiceField(widget=OtherWidget)
+        field = ConceptsByVocabularyField([self.rocks], fields={ROCK_TYPE: declared})
+
+        assert not hasattr(field.fields[0].widget, "vocabulary")
+
+    def test_a_subclass_of_a_concept_widget_is_narrowed(self):
+        class OwnWidget(ConceptWidget):
+            """A project's own concept widget."""
+
+        declared = ConceptChoiceField(widget=OwnWidget)
+        field = ConceptsByVocabularyField([self.rocks], fields={ROCK_TYPE: declared})
+
+        assert field.fields[0].widget.vocabulary == self.rocks
+
+    def test_a_declared_field_for_an_unlisted_vocabulary_is_refused(self):
+        with pytest.raises(ValueError, match="does not list"):
+            ConceptsByVocabularyField(
+                [self.rocks], fields={self.minerals: ConceptChoiceField()}
+            )
+
+    def test_a_declared_field_that_is_not_a_concept_field_is_refused(self):
+        with pytest.raises(TypeError, match="not a concept field"):
+            ConceptsByVocabularyField(
+                [self.rocks], fields={self.rocks: forms.CharField()}
+            )
+
+    def test_a_form_copy_of_the_field_keeps_each_box_paired_with_its_widget(self):
+        field = copy.deepcopy(ConceptsByVocabularyField([self.rocks, self.minerals]))
+
+        assert field.widget.widgets == [box.widget for box in field.fields]
+        assert [box.widget.vocabulary for box in field.fields] == [
+            self.rocks,
+            self.minerals,
+        ]
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldDrawing:
+    def draw(self, *vocabularies):
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(vocabularies)
+
+        return str(Form()["keywords"])
+
+    def boxes(self, html):
+        """Return each box's markup by vocabulary URI."""
+        parts = html.split('<div data-vocabulary="')[1:]
+        return {part.split('"', 1)[0]: part for part in parts}
+
+    def scheme(self, name, definitions=(), descriptions=()):
+        statements = {}
+        if definitions:
+            statements["skos:definition"] = [
+                {"@value": value, "@language": language}
+                for language, value in definitions
+            ]
+        if descriptions:
+            statements["dcterms:description"] = [
+                {"@value": value, "@language": language}
+                for language, value in descriptions
+            ]
+        return ConceptSchemeFactory(
+            data=labelled(name, "en", statements), default_language="en"
+        )
+
+    def test_each_box_is_labelled_with_its_vocabularys_name_and_its_definition(
+        self,
+    ):
+        rocks = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+        minerals = self.scheme("Mineral", definitions=[("en", "Kinds of mineral.")])
+
+        boxes = self.boxes(self.draw(minerals.uri, rocks.uri))
+
+        assert list(boxes) == [minerals.uri, rocks.uri]
+        assert ">Mineral</label>" in boxes[minerals.uri]
+        assert "Kinds of mineral." in boxes[minerals.uri]
+        assert ">Rock type</label>" in boxes[rocks.uri]
+        assert "Kinds of rock." in boxes[rocks.uri]
+
+    def draw_declared(self, scheme, **declared):
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                [scheme.uri],
+                fields={
+                    scheme.uri: MultiConceptChoiceField(required=False, **declared)
+                },
+            )
+
+        return self.boxes(str(Form()["keywords"]))[scheme.uri]
+
+    def test_a_declared_label_replaces_the_vocabularys_name(self):
+        scheme = self.scheme("Rock type")
+
+        box = self.draw_declared(scheme, label="Main rock")
+
+        assert ">Main rock</label>" in box
+        assert "Rock type" not in box
+
+    def test_a_declared_help_text_replaces_the_definition(self):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        box = self.draw_declared(scheme, help_text="Pick the main one.")
+
+        assert "Pick the main one." in box
+        assert "Kinds of rock." not in box
+        assert 'aria-describedby="id_keywords_0_helptext"' in box
+
+    def test_the_default_empty_help_text_shows_the_definition(self):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        assert "Kinds of rock." in self.draw_declared(scheme)
+
+    @pytest.mark.parametrize("none", [False, None])
+    def test_help_text_false_or_none_shows_no_help_text(self, none):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        box = self.draw_declared(scheme, help_text=none)
+
+        assert "Kinds of rock." not in box
+        assert "helptext" not in box
+        assert "aria-describedby" not in box
+
+    def test_the_help_text_is_linked_to_the_box_by_aria_describedby(self):
+        scheme = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+
+        html = self.draw(scheme.uri)
+
+        assert 'aria-describedby="id_keywords_0_helptext"' in html
+        assert 'id="id_keywords_0_helptext"' in html
+
+    def test_a_vocabulary_without_a_definition_shows_its_description(self):
+        scheme = self.scheme("Rock type", descriptions=[("en", "Described only.")])
+
+        assert "Described only." in self.draw(scheme.uri)
+
+    def test_a_vocabulary_with_neither_shows_no_help_text(self):
+        scheme = self.scheme("Rock type")
+
+        html = self.draw(scheme.uri)
+
+        assert "helptext" not in html
+        assert "aria-describedby" not in html
+
+    def test_the_definition_is_shown_in_the_active_language(self):
+        scheme = self.scheme(
+            "Rock type",
+            definitions=[("en", "Kinds of rock."), ("de", "Gesteinsarten.")],
+        )
+
+        with translation.override("de"):
+            html = self.draw(scheme.uri)
+
+        assert "Gesteinsarten." in html
+        assert "Kinds of rock." not in html
+
+    def test_a_missing_language_falls_back_to_the_default_then_to_no_language(
+        self,
+    ):
+        default = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
+        plain = ConceptSchemeFactory(
+            data=labelled(
+                "Mineral", "en", {"skos:definition": [{"@value": "Kinds of mineral."}]}
+            ),
+            default_language="en",
+        )
+
+        with translation.override("fr"):
+            assert default.definition() == "Kinds of rock."
+            assert plain.definition() == "Kinds of mineral."
+
+    def test_an_unloaded_vocabulary_is_labelled_with_its_uri_and_offers_nothing(
+        self,
+    ):
+        uri = "https://example.org/vocabularies/not-imported"
+        RecordFactory()
+
+        boxes = self.boxes(self.draw(uri))
+
+        assert f">{uri}</label>" in boxes[uri]
+        field = ConceptsByVocabularyField([uri])
+        assert not field.fields[0].widget.get_queryset().exists()
+
+    def test_markup_in_a_name_or_a_definition_is_drawn_escaped(self):
+        scheme = self.scheme(
+            "<b>Rocks</b>", definitions=[("en", "<script>alert(1)</script>")]
+        )
+
+        html = self.draw(scheme.uri)
+
+        assert "<b>Rocks" not in html
+        assert "<script>alert(1)" not in html
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+    def test_drawing_reads_the_vocabularies_in_one_query(
+        self, django_assert_num_queries
+    ):
+        schemes = [self.scheme(f"Vocabulary {n}") for n in range(3)]
+        field = ConceptsByVocabularyField([scheme.uri for scheme in schemes])
+
+        with django_assert_num_queries(1):
+            field.widget.render("keywords", None, {"id": "id_keywords"})
+
+
+class ConceptsByVocabularyNoteForm(forms.ModelForm):
+    keywords = ConceptsByVocabularyField(
+        ["https://example.org/vocabularies/rock-type", MINERAL]
+    )
+
+    class Meta:
+        model = FieldNote
+        fields = ["name", "keywords"]
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldSavesToTheModelField:
+    def concepts(self):
+        rock = RecordFactory(scheme=ConceptSchemeFactory(name="Rock type"))
+        mineral = RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        return rock, mineral
+
+    def note_holding(self, *concepts):
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set(concepts)
+        return note
+
+    def submission(self, rocks=(), minerals=(), **extra):
+        return MultiValueDict(
+            {
+                "name": ["Note"],
+                "keywords_0": [concept.uri for concept in rocks],
+                "keywords_1": [concept.uri for concept in minerals],
+                **{key: [value] for key, value in extra.items()},
+            }
+        )
+
+    def test_the_field_hands_the_model_field_to_every_box(self):
+        form = ConceptsByVocabularyNoteForm()
+        form["keywords"]
+
+        assert [box.widget.model_field for box in form.fields["keywords"].fields] == [
+            FieldNote._meta.get_field("keywords")
+        ] * 2
+
+    def test_drawing_sorts_the_records_concepts_into_their_boxes(self):
+        rock, mineral = self.concepts()
+        form = ConceptsByVocabularyNoteForm(instance=self.note_holding(rock, mineral))
+
+        assert form["keywords"].value() == [[rock.uri], [mineral.uri]]
+
+    def test_saving_writes_every_boxs_choices_to_the_model_field_once(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock)
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock], minerals=[mineral]), instance=note
+        )
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert sorted(note.keywords.values_list("pk", flat=True)) == sorted(
+            [rock.pk, mineral.pk]
+        )
+
+    def test_a_concept_chosen_in_two_boxes_is_saved_once(self):
+        rock, _ = self.concepts()
+
+        field = ConceptsByVocabularyField(["a", "b"])
+
+        assert field.compress([[rock], [rock]]) == [rock]
+
+    def test_saving_with_a_box_emptied_removes_what_it_held(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock, mineral)
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock]), instance=note
+        )
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert list(note.keywords.all()) == [rock]
+
+    def test_a_plain_form_cleans_to_the_chosen_concepts(self):
+        rock, mineral = self.concepts()
+
+        class PlainForm(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                ["https://example.org/vocabularies/rock-type", MINERAL]
+            )
+
+        form = PlainForm(self.submission(rocks=[rock], minerals=[mineral]))
+
+        assert form.is_valid(), form.errors
+        assert sorted(r.pk for r in form.cleaned_data["keywords"]) == sorted(
+            [rock.pk, mineral.pk]
+        )
+
+    def test_a_submission_left_untouched_reports_no_change(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock, mineral)
+
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock], minerals=[mineral]), instance=note
+        )
+
+        assert "keywords" not in form.changed_data
+
+    def test_a_submission_that_adds_a_concept_reports_a_change(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock)
+
+        form = ConceptsByVocabularyNoteForm(
+            self.submission(rocks=[rock], minerals=[mineral]), instance=note
+        )
+
+        assert "keywords" in form.changed_data
+
+    def test_a_disabled_field_draws_the_records_concepts_and_saving_keeps_them(self):
+        rock, mineral = self.concepts()
+        note = self.note_holding(rock, mineral)
+
+        class DisabledForm(ConceptsByVocabularyNoteForm):
+            keywords = ConceptsByVocabularyField(
+                ["https://example.org/vocabularies/rock-type", MINERAL],
+                disabled=True,
+            )
+
+        form = DisabledForm(self.submission(), instance=note)
+
+        assert form["keywords"].value() == [[rock.uri], [mineral.uri]]
+        assert form.is_valid(), form.errors
+        form.save()
+        assert sorted(note.keywords.values_list("pk", flat=True)) == sorted(
+            [rock.pk, mineral.pk]
+        )
+        assert "keywords" not in form.changed_data
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldKeepsWhatNoBoxShows:
+    def test_a_concept_of_an_unlisted_vocabulary_is_still_held_after_saving(self):
+        rock = RecordFactory(scheme=ConceptSchemeFactory(name="Rock type"))
+        unlisted = RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set([rock, unlisted])
+
+        class RocksOnlyForm(forms.ModelForm):
+            keywords = ConceptsByVocabularyField([ROCK_TYPE])
+
+            class Meta:
+                model = FieldNote
+                fields = ["keywords"]
+
+        form = RocksOnlyForm(MultiValueDict({"keywords_0": []}), instance=note)
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert list(note.keywords.all()) == [unlisted]
+
+    def test_a_second_concept_in_a_box_that_takes_one_is_still_held_after_saving(self):
+        scheme = ConceptSchemeFactory(name="Rock type")
+        first, second = RecordFactory(scheme=scheme), RecordFactory(scheme=scheme)
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set([first, second])
+
+        class OneRockForm(forms.ModelForm):
+            keywords = ConceptsByVocabularyField(
+                [ROCK_TYPE], fields={ROCK_TYPE: ConceptChoiceField(required=False)}
+            )
+
+            class Meta:
+                model = FieldNote
+                fields = ["keywords"]
+
+        form = OneRockForm(MultiValueDict({"keywords_0": [first.uri]}), instance=note)
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert sorted(note.keywords.values_list("pk", flat=True)) == sorted(
+            [first.pk, second.pk]
+        )
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularySingleBox:
+    def held(self):
+        scheme = ConceptSchemeFactory(name="Rock type")
+        first, second = RecordFactory(scheme=scheme), RecordFactory(scheme=scheme)
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set([first, second])
+        return scheme, first, second, note
+
+    def form_class(self):
+        class OneRockForm(forms.ModelForm):
+            keywords = ConceptsByVocabularyField(
+                [ROCK_TYPE], fields={ROCK_TYPE: ConceptChoiceField(required=False)}
+            )
+
+            class Meta:
+                model = FieldNote
+                fields = ["keywords"]
+
+        return OneRockForm
+
+    def test_the_box_shows_the_first_concept_the_record_holds(self):
+        _, first, second, note = self.held()
+        form = self.form_class()(instance=note)
+
+        [shown] = form["keywords"].value()
+        assert shown == min(first.uri, second.uri)
+
+    def test_the_box_shows_the_same_concept_whatever_order_the_record_returns(self):
+        _, first, second, _ = self.held()
+        widget = self.form_class()().fields["keywords"].widget
+
+        assert widget.sort([first, second]) == widget.sort([second, first])
+
+    def test_choosing_another_concept_replaces_only_the_one_shown(self):
+        scheme, first, second, note = self.held()
+        shown = self.form_class()(instance=note)["keywords"].value()[0]
+        other = RecordFactory(scheme=scheme)
+
+        form = self.form_class()(
+            MultiValueDict({"keywords_0": [other.uri]}), instance=note
+        )
+        assert form.is_valid(), form.errors
+        form.save()
+
+        kept = {first.uri, second.uri} - {shown}
+        assert set(note.keywords.values_list("uri", flat=True)) == kept | {other.uri}
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyRequiredBoxes:
+    def setup_method(self):
+        self.rocks = ConceptSchemeFactory(name="Rock type")
+        self.minerals = ConceptSchemeFactory(name="Mineral")
+        self.rock = RecordFactory(scheme=self.rocks)
+        self.mineral = RecordFactory(scheme=self.minerals)
+
+    def form(self, data, required_box=True, **kwargs):
+        rocks_box = ConceptChoiceField(required=required_box, **kwargs.pop("box", {}))
+
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                [self.rocks.uri, self.minerals.uri],
+                fields={self.rocks.uri: rocks_box},
+                **kwargs,
+            )
+
+        return Form(MultiValueDict(data))
+
+    def codes(self, form):
+        return [error.code for error in form.errors.as_data()["keywords"]]
+
+    def test_a_required_box_makes_the_field_required_unless_told_otherwise(self):
+        required = ConceptsByVocabularyField(
+            [self.rocks.uri], fields={self.rocks.uri: ConceptChoiceField()}
+        )
+        optional = ConceptsByVocabularyField(
+            [self.rocks.uri],
+            fields={self.rocks.uri: ConceptChoiceField()},
+            required=False,
+        )
+
+        assert required.required is True
+        assert optional.required is False
+
+    def test_an_empty_required_box_with_another_filled_names_the_box(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        assert not form.is_valid()
+        [error] = form.errors.as_data()["keywords"]
+        assert error.code == "box"
+        assert error.params == {"box": "Rock type"}
+        assert isinstance(error.message, Promise)
+        assert "%(box)s" in str(error.message)
+
+    def test_the_box_is_named_by_its_declared_label(self):
+        form = self.form({"keywords_1": [self.mineral.uri]}, box={"label": "Main rock"})
+
+        form.is_valid()
+
+        assert form.errors.as_data()["keywords"][0].params == {"box": "Main rock"}
+
+    def test_the_fields_own_incomplete_message_is_used_when_given(self):
+        form = self.form(
+            {"keywords_1": [self.mineral.uri]},
+            box={"error_messages": {"incomplete": "Pick a rock."}},
+        )
+
+        form.is_valid()
+
+        [error] = form.errors.as_data()["keywords"]
+        assert (error.code, str(error.message)) == ("box", "Pick a rock.")
+
+    def test_everything_empty_on_a_required_field_is_the_fields_own_error(self):
+        form = self.form({})
+
+        assert not form.is_valid()
+        assert self.codes(form) == ["required"]
+
+    def test_everything_empty_is_accepted_when_the_field_is_not_required(self):
+        form = self.form({}, required=False)
+
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["keywords"] == []
+
+    def test_a_filled_required_box_is_accepted(self):
+        form = self.form({"keywords_0": [self.rock.uri]})
+
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["keywords"] == [self.rock]
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyBoxErrors:
+    ASSET = "controlled_vocabularies/js/concept-box-aria.js"
+
+    def setup_method(self):
+        self.rocks = ConceptSchemeFactory(name="Rock type")
+        self.minerals = ConceptSchemeFactory(name="Mineral")
+        self.rock = RecordFactory(scheme=self.rocks)
+        self.mineral = RecordFactory(scheme=self.minerals, label="Quartz")
+
+    def form(self, data, **kwargs):
+        rocks_box = ConceptChoiceField(required=True, help_text="Pick one rock.")
+
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                [self.rocks.uri, self.minerals.uri],
+                fields={self.rocks.uri: rocks_box},
+                **kwargs,
+            )
+
+        form = Form(MultiValueDict(data))
+        form.is_valid()
+        return form
+
+    def box(self, html, scheme):
+        """Return the markup of one box."""
+        parts = html.split('data-vocabulary="')[1:]
+        return {part.split('"', 1)[0]: part for part in parts}[scheme.uri]
+
+    def select_tag(self, box):
+        start = box.index("<select")
+        return box[start : box.index(">", start)]
+
+    def demo_renderer(self):
+        return forms.renderers.TemplatesSetting()
+
+    def demo_html(self, data):
+        templates = [
+            {
+                **settings.TEMPLATES[0],
+                "DIRS": [Path(__file__).resolve().parent.parent / "demo" / "templates"],
+            }
+        ]
+        with override_settings(TEMPLATES=templates):
+            form = self.form(data)
+            form.renderer = self.demo_renderer()
+            return str(form["keywords"])
+
+    def test_a_boxs_error_is_drawn_in_its_box_and_marks_the_box_invalid(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        html = str(form["keywords"])
+
+        rocks = self.box(html, self.rocks)
+        assert "data-invalid" in rocks.split(">", 1)[0]
+        assert '<ul id="id_keywords_0_error"' in rocks
+        minerals = self.box(html, self.minerals)
+        assert "data-invalid" not in minerals.split(">", 1)[0]
+        assert "_error" not in minerals
+
+    def test_a_box_that_has_no_error_keeps_its_value(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        minerals = self.box(
+            rendered_under_an_ambient_request(lambda: str(form["keywords"])),
+            self.minerals,
+        )
+
+        assert "Quartz" in minerals
+
+    def test_a_boxs_error_leaves_the_bound_fields_errors_and_stays_in_the_forms(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        assert [e.code for e in form["keywords"].errors.as_data()] == []
+        assert [e.code for e in form.errors.as_data()["keywords"]] == ["box"]
+
+    def test_a_boxs_own_clean_error_is_a_box_error(self):
+        form = self.form({"keywords_0": ["urn:not-a-concept"]})
+
+        assert form.errors.as_data()["keywords"][0].code == "box"
+        assert form["keywords"].errors.as_data() == []
+        assert "id_keywords_0_error" in str(form["keywords"])
+
+    def test_an_error_about_the_whole_field_stays_with_the_field(self):
+        form = self.form({})
+
+        assert [e.code for e in form["keywords"].errors.as_data()] == ["required"]
+        assert "data-invalid" not in str(form["keywords"])
+
+    def test_the_demos_override_draws_the_error_list_too(self):
+        html = self.demo_html({"keywords_1": [self.mineral.uri]})
+
+        rocks = self.box(html, self.rocks)
+        assert "data-invalid" in rocks.split(">", 1)[0]
+        assert '<ul id="id_keywords_0_error"' in rocks
+
+    def test_a_box_with_an_error_is_marked_invalid_and_described_by_both_texts(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        html = str(form["keywords"])
+
+        rocks = self.select_tag(self.box(html, self.rocks))
+        assert 'aria-invalid="true"' in rocks
+        assert 'aria-describedby="id_keywords_0_error id_keywords_0_helptext"' in rocks
+        minerals = self.select_tag(self.box(html, self.minerals))
+        assert "aria-invalid" not in minerals
+
+    def test_no_box_asks_the_browser_to_require_it(self):
+        form = self.form({})
+
+        assert form["keywords"].field.widget.use_required_attribute(None) is False
+        assert " required" not in str(form["keywords"])
+
+    def test_the_widget_ships_the_script_that_copies_the_aria_attributes(self):
+        from django.contrib.staticfiles.finders import find
+
+        widget = ConceptsByVocabularyField([self.rocks.uri]).widget
+
+        assert find(self.ASSET) is not None
+        assert self.ASSET in widget.media._js
 
 
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper
