@@ -45,13 +45,11 @@ The search widget hides the `<select>` it fills. A browser refuses to submit a f
 
 **ADR:** docs/adr/0029-a-search-may-name-a-vocabulary-when-no-field-is-named.md
 
-## D7: `ConceptScheme.definition()` picks the language itself
+## D7: The reading-language rule lives once, in the core
 
-**Decision:** `definition()` chooses the entry by the active language, then the vocabulary's default language, then the entry with no language, in `models.py`. It does not call `PropertyRows.in_reading_language`, as the design review asked.
+**Decision:** `entries_in_reading_language` in `models.py` chooses the entries by the active language, then the vocabulary's default language, then the entries with no language. `ConceptScheme.definition()` calls it, and `PropertyRows.in_reading_language` delegates to it.
 
-**Why:** `tests/test_ui/test_architecture.py` forbids any core module importing `controlled_vocabularies.ui`, and a call-time import still counts. Both the architecture test and `PropertyRows.in_reading_language`'s own tests must stay unchanged, so the rule was copied rather than shared.
-
-**Revisit if:** the reading-language rule moves into the core (a method on `Resource`) with `PropertyRows` delegating to it, which removes the copy.
+**Why:** `tests/test_ui/test_architecture.py` forbids any core module importing `controlled_vocabularies.ui`, so the rule cannot live in the UI package and be called from the model. Placing it in the core lets both callers share it, and `PropertyRows.in_reading_language` keeps its signature and tests.
 
 **ADR:** none — local to this feature, nothing downstream inherits it
 

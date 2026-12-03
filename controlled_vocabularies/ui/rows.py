@@ -9,7 +9,12 @@ from django.urls import reverse
 from django.utils.dateparse import parse_date
 from django.utils.formats import date_format
 
-from controlled_vocabularies.models import ConceptScheme, Link, Record
+from controlled_vocabularies.models import (
+    ConceptScheme,
+    Link,
+    Record,
+    entries_in_reading_language,
+)
 from controlled_vocabularies.predicates import (
     PREDICATE_ORDER,
     TRANSLATED_PREDICATES,
@@ -87,13 +92,7 @@ class PropertyRows:
             The entries in the reading language, else in the default language, else the
             ones that carry no language.
         """
-        for wanted in (language, default_language):
-            found = [
-                e for e in entries if e.get("@language", "").lower() == wanted.lower()
-            ]
-            if found:
-                return found
-        return [entry for entry in entries if "@language" not in entry]
+        return entries_in_reading_language(entries, language, default_language)
 
     def build(self) -> list[dict]:
         """Return the rows in display order.

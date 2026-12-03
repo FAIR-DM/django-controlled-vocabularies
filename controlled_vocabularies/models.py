@@ -90,6 +90,28 @@ def validate_document(value: object) -> None:
             )
 
 
+def entries_in_reading_language(
+    entries: list[dict], language: str, default_language: str
+) -> list[dict]:
+    """Pick the entries to show of a translatable predicate.
+
+    Args:
+        entries: Every entry stored under the predicate.
+        language: The language being read.
+        default_language: The vocabulary's default, used when there is no entry in
+            ``language``.
+
+    Returns:
+        The entries in the reading language, else in the default language, else the
+        ones that carry no language.
+    """
+    for wanted in (language, default_language):
+        found = [e for e in entries if e.get("@language", "").lower() == wanted.lower()]
+        if found:
+            return found
+    return [entry for entry in entries if "@language" not in entry]
+
+
 class Resource(models.Model):
     """Abstract base for a row that keeps its SKOS statements in a JSON document."""
 
@@ -359,20 +381,15 @@ class ConceptScheme(Resource):
             language, else in the vocabulary's default language, else the entry that
             carries no language. Empty when it has neither.
         """
-        language = get_language() or ""
+        # With no active language the default is read twice, which no entry notices.
+        language = get_language() or self.default_language
         for curie in ("skos:definition", "dcterms:description"):
             entries = [e for e in self.values(curie) if "@value" in e]
-            for wanted in (language, self.default_language):
-                found = [
-                    e
-                    for e in entries
-                    if wanted and e.get("@language", "").lower() == wanted.lower()
-                ]
-                if found:
-                    return str(found[0]["@value"])
-            for entry in entries:
-                if "@language" not in entry:
-                    return str(entry["@value"])
+            shown = entries_in_reading_language(
+                entries, language, self.default_language
+            )
+            if shown:
+                return str(shown[0]["@value"])
         return ""
 
     def minted_uri(self) -> str:
