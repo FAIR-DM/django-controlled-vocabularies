@@ -97,7 +97,8 @@ the label. When every box is empty, a required field reports its own `required` 
 
 Pass `widget=` to the box's field. The box is narrowed to its vocabulary only when the widget is
 one of the package's concept widgets (`ConceptWidget`, `MultiConceptWidget`) or a subclass of
-one. Any other widget is used as declared and is not narrowed.
+one. Use one of those. Any other widget has no list of concepts to offer, so the box accepts
+none of them and every choice made in it is refused.
 
 ## What the form saves
 
@@ -111,7 +112,8 @@ A box can only remove what it shows. When the record already holds concepts no b
 field saves them back unchanged:
 
 - a concept from a vocabulary the form doesn't list;
-- a second concept from a vocabulary whose box takes one. The box shows the first.
+- a second concept from a vocabulary whose box takes one. The box shows one of them, the same one
+  each time the form is drawn.
 
 ## Find a box that offers nothing
 
@@ -144,11 +146,13 @@ would block the submit with nothing on screen. The field reports an empty requir
 box instead.
 
 If you override the template `controlled_vocabularies/widgets/concepts_by_vocabulary.html`, keep
-both of these, or a box's errors disappear:
+the error list, or a box's errors disappear:
 
-- `data-invalid` on the box's `<div data-vocabulary>` when `box.errors` is not empty.
 - `<ul id="{{ box.id }}_error">` listing `box.errors`, drawn only when there are errors, because
   the select's `aria-describedby` points at that id.
+
+Keep `data-invalid` on the box's `<div data-vocabulary>` when `box.errors` is not empty as well, if
+your styles mark a box with errors through it.
 
 ## Style the boxes
 
