@@ -612,7 +612,7 @@ class TestConceptsByVocabularyFieldDrawing:
         assert "Gesteinsarten." in html
         assert "Kinds of rock." not in html
 
-    def test_a_language_with_no_definition_falls_back_to_the_default_then_to_no_language(
+    def test_a_missing_language_falls_back_to_the_default_then_to_no_language(
         self,
     ):
         default = self.scheme("Rock type", definitions=[("en", "Kinds of rock.")])
@@ -627,7 +627,7 @@ class TestConceptsByVocabularyFieldDrawing:
             assert default.definition() == "Kinds of rock."
             assert plain.definition() == "Kinds of mineral."
 
-    def test_a_vocabulary_not_in_the_database_is_labelled_with_its_uri_and_offers_nothing(
+    def test_an_unloaded_vocabulary_is_labelled_with_its_uri_and_offers_nothing(
         self,
     ):
         uri = "https://example.org/vocabularies/not-imported"
