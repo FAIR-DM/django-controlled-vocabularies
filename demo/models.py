@@ -5,4 +5,4 @@ from mvp.models import PreferencesMixin
 
 
 class User(PreferencesMixin, AbstractUser):
-    """A user with django-mvp's preferences field, which django-mvp requires of the user model."""
+    """A user with django-mvp's preferences field, which django-mvp requires."""
