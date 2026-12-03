@@ -281,6 +281,12 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         A search box hides the select it fills, so the browser's own check on a
         required select stops the form with nothing on screen. The field reports an
         empty required box under the box instead.
+
+        Args:
+            initial: The field's initial value, which the answer does not depend on.
+
+        Returns:
+            ``False``.
         """
         return False
 
@@ -572,8 +578,17 @@ class ConceptsByVocabularyField(forms.MultiValueField):
     def clean(self, value):
         """Clean the boxes one by one, reporting an empty required box by name.
 
-        Every box's errors are raised with the code ``box`` and kept on the box's widget,
-        which draws them under the box.
+        Every box's errors are raised with the code ``box`` and kept on the box's
+        widget, which draws them under the box.
+
+        Args:
+            value: The boxes' submitted values.
+
+        Returns:
+            The concepts of every box and the ones no box shows.
+
+        Raises:
+            ValidationError: A box has errors, or the whole field does.
         """
         for widget in self.widget.widgets:
             widget.box_errors = []
