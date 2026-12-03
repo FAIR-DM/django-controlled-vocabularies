@@ -53,32 +53,59 @@ def tomselect_config() -> TomSelectConfig:
 
 
 class ConceptWidgetValidationMixin:
-    """Limit a widget's queryset to the restriction of its model field."""
+    """Limit a widget's queryset to the restriction of its model field.
+
+    Attributes:
+        model_field: The model field the widget belongs to, if any.
+        vocabulary: The URI of the one vocabulary the widget is narrowed to, if any.
+    """
 
     model_field = None
+    vocabulary = None
 
     def get_queryset(self):
-        """Return the concepts the model field's restriction admits, or none without a model field."""
+        """Return the concepts the widget may offer.
+
+        Those the model field's restriction admits, narrowed to ``vocabulary`` when one is
+        set. Without a model field, the concepts of ``vocabulary``, or none.
+        """
         # Built from the model field directly: the library's own version reads an ambient request,
         # whose GET carries no `field=` reference on a form POST, so every submission would fail.
-        if self.model_field is None:
+        if self.model_field is not None:
+            queryset = Record.objects.complex_filter(
+                self.model_field.get_limit_choices_to()
+            )
+        elif self.vocabulary is not None:
+            queryset = Record.objects.filter(type=Record.Type.CONCEPT)
+        else:
             return Record.objects.none()
-        return Record.objects.complex_filter(self.model_field.get_limit_choices_to())
+        if self.vocabulary is not None:
+            queryset = queryset.filter(scheme__uri=self.vocabulary)
+        return queryset
 
 
 class ConceptWidgetReferenceMixin:
-    """Name the model field a widget belongs to in every autocomplete request it makes."""
+    """Name the model field and vocabulary a widget belongs to in every autocomplete request.
+
+    Attributes:
+        model_field: The model field the widget belongs to, if any.
+        vocabulary: The URI of the one vocabulary the widget is narrowed to, if any.
+    """
 
     model_field = None
+    vocabulary = None
 
     def get_autocomplete_params(self) -> str:
-        """Return the ``field=`` reference to the widget's own model field."""
-        if self.model_field is None:
-            return ""
-        meta = self.model_field.model._meta
-        return urlencode(
-            {"field": f"{meta.app_label}.{meta.model_name}.{self.model_field.name}"}
-        )
+        """Return the ``field=`` reference to the model field, and ``vocabulary=`` when set."""
+        params: dict[str, str] = {}
+        if self.vocabulary is not None:
+            params["vocabulary"] = self.vocabulary
+        if self.model_field is not None:
+            meta = self.model_field.model._meta
+            params["field"] = (
+                f"{meta.app_label}.{meta.model_name}.{self.model_field.name}"
+            )
+        return urlencode(params)
 
 
 class ConceptWidgetRouteMixin:

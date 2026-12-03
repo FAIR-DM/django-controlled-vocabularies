@@ -24,7 +24,7 @@ from tests.factories import (
     collection_with_members,
 )
 from tests.i18n_sweep import visit_fields_checks_source
-from tests.testapp.models import CoreSample, Deposit, Outcrop, Sample
+from tests.testapp.models import CoreSample, Deposit, FieldNote, Outcrop, Sample
 
 
 def rendered_under_an_ambient_request(build):
@@ -78,6 +78,12 @@ class OutcropForm(forms.ModelForm):
     class Meta:
         model = Outcrop
         fields = ["name", "minerals"]
+
+
+class FieldNoteForm(forms.ModelForm):
+    class Meta:
+        model = FieldNote
+        fields = ["keywords"]
 
 
 class CoreSampleForm(forms.ModelForm):
@@ -398,6 +404,55 @@ class TestDisplayingAnAttachedConceptLeavesValidationNarrow:
 
         assert "get_queryset" not in widget.__dict__
         assert not widget.get_queryset().filter(pk=foreign.pk).exists()
+
+
+@pytest.mark.django_db
+class TestConceptWidgetNarrowedToOneVocabulary:
+    def test_with_a_model_field_it_offers_that_vocabularys_concepts_the_field_accepts(
+        self,
+    ):
+        rock_scheme = ConceptSchemeFactory(name="Rock type")
+        wanted = RecordFactory(scheme=rock_scheme)
+        RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        widget = FieldNoteForm().fields["keywords"].widget
+        widget.vocabulary = rock_scheme.uri
+
+        assert list(widget.get_queryset()) == [wanted]
+
+    def test_the_model_fields_own_restriction_still_applies(self):
+        mineral_scheme = ConceptSchemeFactory(name="Mineral")
+        RecordFactory(scheme=mineral_scheme)
+        widget = DepositForm().fields["rock_types"].widget
+        widget.vocabulary = mineral_scheme.uri
+
+        assert not widget.get_queryset().exists()
+
+    def test_without_a_model_field_it_offers_that_vocabularys_concepts(self):
+        scheme = ConceptSchemeFactory()
+        wanted = RecordFactory(scheme=scheme)
+        RecordFactory()
+        widget = MultiConceptChoiceField().widget
+        widget.vocabulary = scheme.uri
+
+        assert list(widget.get_queryset()) == [wanted]
+
+    def test_without_a_vocabulary_or_a_model_field_it_offers_nothing(self):
+        RecordFactory()
+
+        assert not MultiConceptChoiceField().widget.get_queryset().exists()
+
+    def test_its_autocomplete_params_carry_the_vocabulary(self):
+        widget = MultiConceptChoiceField().widget
+        widget.vocabulary = "https://example.org/rocks"
+
+        assert "vocabulary=https%3A%2F%2Fexample.org%2Frocks" in (
+            widget.get_autocomplete_params()
+        )
+
+    def test_a_widget_without_a_vocabulary_is_unchanged(self):
+        widget = DepositForm().fields["rock_types"].widget
+
+        assert widget.get_autocomplete_params() == ("field=testapp.deposit.rock_types")
 
 
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper
