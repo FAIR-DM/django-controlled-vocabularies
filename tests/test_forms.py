@@ -780,6 +780,53 @@ class TestConceptsByVocabularyFieldSavesToTheModelField:
         assert "keywords" not in form.changed_data
 
 
+@pytest.mark.django_db
+class TestConceptsByVocabularyFieldKeepsWhatNoBoxShows:
+    def test_a_concept_of_an_unlisted_vocabulary_is_still_held_after_saving(self):
+        rock = RecordFactory(scheme=ConceptSchemeFactory(name="Rock type"))
+        unlisted = RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set([rock, unlisted])
+
+        class RocksOnlyForm(forms.ModelForm):
+            keywords = ConceptsByVocabularyField([ROCK_TYPE])
+
+            class Meta:
+                model = FieldNote
+                fields = ["keywords"]
+
+        form = RocksOnlyForm(MultiValueDict({"keywords_0": []}), instance=note)
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert list(note.keywords.all()) == [unlisted]
+
+    def test_a_second_concept_in_a_box_that_takes_one_is_still_held_after_saving(self):
+        scheme = ConceptSchemeFactory(name="Rock type")
+        first, second = RecordFactory(scheme=scheme), RecordFactory(scheme=scheme)
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set([first, second])
+
+        class OneRockForm(forms.ModelForm):
+            keywords = ConceptsByVocabularyField(
+                [ROCK_TYPE], fields={ROCK_TYPE: ConceptChoiceField(required=False)}
+            )
+
+            class Meta:
+                model = FieldNote
+                fields = ["keywords"]
+
+        form = OneRockForm(MultiValueDict({"keywords_0": [first.uri]}), instance=note)
+
+        assert form.is_valid(), form.errors
+        form.save()
+
+        assert sorted(note.keywords.values_list("pk", flat=True)) == sorted(
+            [first.pk, second.pk]
+        )
+
+
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper
 # back.
 class TestConceptFieldDeclinesTheAdminWrapper:
