@@ -846,8 +846,9 @@ class TestCheckConceptsByVocabularyFields:
         warning = warnings[0]
         assert isinstance(warning, django_checks.Warning)
         assert warning.id == CHECK_ID_BOX_OUTSIDE_MODEL_FIELD
-        assert "DepositWithAStrayBoxForm" in warning.msg
-        assert "rock_types" in warning.msg
+        # The form and its field read as one reference: the model field has the same
+        # name, so the field alone would be found there.
+        assert "DepositWithAStrayBoxForm.rock_types draws a box" in warning.msg
         assert MINERAL.uri in warning.msg
 
     def test_warns_once_for_each_vocabulary_of_one_field(self):
