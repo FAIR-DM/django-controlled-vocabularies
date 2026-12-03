@@ -30,7 +30,7 @@ class DatasetForm(forms.ModelForm):
     keywords = ConceptsByVocabularyField(
         [DISCIPLINES, METHODS, REGIONS],
         fields={
-            METHODS: ConceptChoiceField(label="Main method"),
+            METHODS: ConceptChoiceField(label="Main method", required=True),
             REGIONS: MultiConceptChoiceField(
                 required=False, help_text="Where the data was collected."
             ),
@@ -45,7 +45,9 @@ class DatasetForm(forms.ModelForm):
 ```
 
 `fields` hands a vocabulary's box a field of its own, keyed by the vocabulary. A vocabulary you
-leave out gets an optional `MultiConceptChoiceField`.
+leave out gets an optional `MultiConceptChoiceField`. A key for a vocabulary the field doesn't
+list raises `ValueError`, and a value that isn't a `ConceptChoiceField`, a
+`MultiConceptChoiceField` or a subclass of one raises `TypeError`.
 
 On a `ModelForm`, the field finds the model field of the same name and saves to it like any
 other field. Each box searches only its own vocabulary, and only the concepts the model field
@@ -60,6 +62,42 @@ vocabulary is loaded.
 On a plain form, which has no model field, cleaning returns the chosen concepts as a list.
 
 Listing a vocabulary twice raises `ImproperlyConfigured`.
+
+## Set up one box
+
+Declare the box's field under the vocabulary's key in `fields`. Each setting below belongs to
+that field, and the form copies it, so one field can be declared once and reused.
+
+### Choose how many concepts a box takes
+
+A `MultiConceptChoiceField` takes several concepts. A `ConceptChoiceField` takes one. When the
+record already holds more than one concept from a vocabulary whose box takes one, the box shows
+the first and the form saves the others back unchanged.
+
+### Change a box's label and help text
+
+`label` replaces the vocabulary's name above the box. `help_text` replaces the vocabulary's
+definition under it. Django's default `help_text=""` leaves the definition in place. To show no
+help text at all, pass `help_text=False` (or `None`).
+
+```python
+REGIONS: MultiConceptChoiceField(required=False, label="Region", help_text=False)
+```
+
+### Require a box
+
+`required=True` on a box's field makes that box required, and makes the whole field required
+unless you pass `required` to `ConceptsByVocabularyField` yourself. Leaving a required box empty
+while another box is filled refuses the form with an error of code `box`, reading "Choose a
+concept in Main method." with the box's label filled in. To word it yourself, give the box's
+field `error_messages={"incomplete": "Pick a main method."}`; the message may use `%(box)s` for
+the label. When every box is empty, a required field reports its own `required` error instead.
+
+### Change a box's widget
+
+Pass `widget=` to the box's field. The box is narrowed to its vocabulary only when the widget is
+one of the package's concept widgets (`ConceptWidget`, `MultiConceptWidget`) or a subclass of
+one. Any other widget is used as declared and is not narrowed.
 
 ## What the form saves
 
