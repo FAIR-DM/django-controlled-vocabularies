@@ -28,7 +28,7 @@ def record_counts():
 
 @pytest.mark.django_db
 class TestSeedDemo:
-    def test_both_vocabularies_exist_with_their_records_after_one_run(self):
+    def test_every_vocabulary_exists_with_its_records_after_one_run(self):
         run_seed_demo()
 
         assert ConceptScheme.objects.count() == 4

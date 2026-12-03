@@ -40,3 +40,11 @@ The search widget hides the `<select>` it fills. A browser refuses to submit a f
 **Why:** `tests/test_ui/test_architecture.py` forbids any core module importing `controlled_vocabularies.ui`, and a call-time import still counts. Both the architecture test and `PropertyRows.in_reading_language`'s own tests must stay unchanged, so the rule was copied rather than shared.
 
 **Revisit if:** the reading-language rule moves into the core (a method on `Resource`) with `PropertyRows` delegating to it, which removes the copy.
+
+## D-T009: The demo seeds four vocabularies, and two demo tests say so
+
+**Decision:** `seed_demo` loads the two new vocabularies the dataset pages use, so `tests/test_demo/test_seed.py` expects four vocabularies and `tests/test_demo/test_demo.py` finds the imported one by name. The mistaken form on the methods page is built when the page asks for it, so the demo's own system checks stay silent.
+
+**Why:** Both tests assumed the demo held exactly two vocabularies, which this feature changes by design. No assertion was weakened. A form declared at import would make every start of the demo print W006.
+
+**Revisit if:** the demo's seed is split per page.
