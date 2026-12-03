@@ -861,6 +861,50 @@ class TestConceptsByVocabularyFieldKeepsWhatNoBoxShows:
         )
 
 
+@pytest.mark.django_db
+class TestConceptsByVocabularySingleBox:
+    def held(self):
+        scheme = ConceptSchemeFactory(name="Rock type")
+        first, second = RecordFactory(scheme=scheme), RecordFactory(scheme=scheme)
+        note = FieldNote.objects.create(name="Note")
+        note.keywords.set([first, second])
+        return scheme, first, second, note
+
+    def form_class(self):
+        class OneRockForm(forms.ModelForm):
+            keywords = ConceptsByVocabularyField(
+                [ROCK_TYPE], fields={ROCK_TYPE: ConceptChoiceField(required=False)}
+            )
+
+            class Meta:
+                model = FieldNote
+                fields = ["keywords"]
+
+        return OneRockForm
+
+    def test_the_box_shows_the_first_concept_the_record_holds(self):
+        _, first, second, note = self.held()
+        form = self.form_class()(instance=note)
+
+        [shown] = form["keywords"].value()
+        assert isinstance(shown, str)
+        assert shown in {first.uri, second.uri}
+
+    def test_choosing_another_concept_replaces_only_the_one_shown(self):
+        scheme, first, second, note = self.held()
+        shown = self.form_class()(instance=note)["keywords"].value()[0]
+        other = RecordFactory(scheme=scheme)
+
+        form = self.form_class()(
+            MultiValueDict({"keywords_0": [other.uri]}), instance=note
+        )
+        assert form.is_valid(), form.errors
+        form.save()
+
+        kept = {first.uri, second.uri} - {shown}
+        assert set(note.keywords.values_list("uri", flat=True)) == kept | {other.uri}
+
+
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper
 # back.
 class TestConceptFieldDeclinesTheAdminWrapper:
