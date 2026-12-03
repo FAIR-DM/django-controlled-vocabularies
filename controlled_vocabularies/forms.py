@@ -368,6 +368,20 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             return ""
         return declared or (scheme.definition() if scheme else "")
 
+    @staticmethod
+    def box_label(widget, scheme, uri):
+        """Return the label a box is drawn with.
+
+        Args:
+            widget: The box's widget, which carries the declared ``box_label``.
+            scheme: The box's vocabulary, or ``None`` when it is not loaded.
+            uri: The box's vocabulary URI.
+
+        Returns:
+            The declared label, else the vocabulary's name, else its URI.
+        """
+        return widget.box_label or (scheme.display_label() if scheme else "") or uri
+
     def get_context(self, name, value, attrs):
         """Draw each box with its widget, its label and its help text."""
         context = super().get_context(name, value, attrs)
@@ -397,9 +411,7 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
                 box_attrs["aria-describedby"] = " ".join(described_by)
             boxes.append(
                 {
-                    "label": getattr(widget, "box_label", None)
-                    or (scheme.display_label() if scheme else "")
-                    or uri,
+                    "label": self.box_label(widget, scheme, uri),
                     "help_text": help_text,
                     "errors": errors,
                     "uri": uri,
@@ -551,11 +563,8 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             Its declared label, else its vocabulary's name, else the vocabulary's URI.
         """
         uri = self.vocabulary_uris[index]
-        declared = self.widget.widgets[index].box_label
-        if declared:
-            return declared
         scheme = ConceptScheme.objects.filter(uri=uri).first()
-        return (scheme.display_label() if scheme else "") or uri
+        return self.widget.box_label(self.widget.widgets[index], scheme, uri)
 
     def box_error(self, index):
         """Return the error for an empty required box, naming the box.
