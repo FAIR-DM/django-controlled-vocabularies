@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from http import HTTPStatus
+from http.client import HTTPResponse
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import (
     HTTPDefaultErrorHandler,
@@ -100,18 +106,170 @@ class Fetched:
     final_url: str
 
 
+class TransferFailed(CommandError):
+    """A response began but its body could not be read in full or in time."""
+
+
+@dataclass
+class CachedCopy:
+    """A fetched document kept by :class:`SourceCache`.
+
+    Attributes:
+        path: The file holding the body.
+        content_type: The media type it was served with, if any.
+        final_url: The address it was served from.
+        etag: The ``ETag`` it was served with, if any.
+        last_modified: The ``Last-Modified`` it was served with, if any.
+        checked_at: When the server last sent it or confirmed it unchanged.
+    """
+
+    path: Path
+    content_type: str | None
+    final_url: str
+    etag: str | None
+    last_modified: str | None
+    checked_at: datetime
+
+    def conditional_headers(self) -> dict[str, str]:
+        """Return the headers that ask the server whether this copy has changed."""
+        headers = {}
+        if self.etag:
+            headers["If-None-Match"] = self.etag
+        if self.last_modified:
+            headers["If-Modified-Since"] = self.last_modified
+        return headers
+
+    def fetched(self) -> Fetched:
+        """Return this copy in the form a fresh fetch takes."""
+        return Fetched(
+            path=self.path, content_type=self.content_type, final_url=self.final_url
+        )
+
+
+class SourceCache:
+    """The documents ``sync_vocabularies`` fetched, kept between runs under their address.
+
+    Each address has a body file and a metadata file, named by a hash of the address. Both
+    are written to a temporary file first and moved into place, so a run reading the
+    directory alongside another never sees half a file.
+
+    Args:
+        directory: Where the copies are kept. It is created on first use.
+    """
+
+    def __init__(self, directory: str | os.PathLike[str]) -> None:
+        self.directory = Path(directory)
+
+    def paths(self, source: str) -> tuple[Path, Path]:
+        """Return the body and metadata files for an address."""
+        key = hashlib.sha256(source.encode()).hexdigest()
+        return self.directory / f"{key}.body", self.directory / f"{key}.json"
+
+    def get(self, source: str) -> CachedCopy | None:
+        """Return the copy kept for an address.
+
+        Args:
+            source: The address it was fetched from.
+
+        Returns:
+            The copy, or ``None`` when none is kept or its files cannot be read.
+        """
+        body, meta = self.paths(source)
+        try:
+            data = json.loads(meta.read_text())
+            checked_at = datetime.fromisoformat(data["checked_at"])
+            final_url = data["final_url"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        if not body.is_file():
+            return None
+        return CachedCopy(
+            path=body,
+            content_type=data.get("content_type"),
+            final_url=final_url,
+            etag=data.get("etag"),
+            last_modified=data.get("last_modified"),
+            checked_at=checked_at,
+        )
+
+    def temporary_file(self) -> tuple[int, str]:
+        """Open a temporary file in the cache directory, creating the directory if needed.
+
+        Returns:
+            What :func:`tempfile.mkstemp` returns.
+        """
+        self.directory.mkdir(parents=True, exist_ok=True)
+        return tempfile.mkstemp(dir=self.directory, suffix=".part")
+
+    def store(self, source: str, copy: CachedCopy) -> Path:
+        """Keep a copy for an address, replacing any kept before.
+
+        Args:
+            source: The address it was fetched from.
+            copy: The copy. Its file is moved into the cache unless it is already there.
+
+        Returns:
+            The file now holding the body.
+        """
+        body, meta = self.paths(source)
+        if copy.path != body:
+            os.replace(copy.path, body)
+        fd, name = self.temporary_file()
+        with os.fdopen(fd, "w") as tmp:
+            json.dump(
+                {
+                    "content_type": copy.content_type,
+                    "final_url": copy.final_url,
+                    "etag": copy.etag,
+                    "last_modified": copy.last_modified,
+                    "checked_at": copy.checked_at.isoformat(),
+                },
+                tmp,
+            )
+        os.replace(name, meta)
+        return body
+
+
+@dataclass
+class Fallback:
+    """Why a cached copy was imported in place of a fresh fetch.
+
+    Attributes:
+        reason: The error the fetch failed with.
+        checked_at: When the server last sent the copy or confirmed it unchanged.
+    """
+
+    reason: str
+    checked_at: datetime
+
+
 class SourceResolver:
     """Classify a command's ``source`` and, for a URL, fetch it into a local file.
 
     Args:
         source: The raw ``source`` argument: a local path or an http(s) URL.
         serialization: The serialization named with ``--format``, if any.
+        cache: Where to keep fetched documents between runs, if anywhere.
+        refresh: Fetch afresh without consulting :attr:`cache`, and keep the result in it.
+
+    Attributes:
+        fallback: Set when the fetch failed and the cached copy was imported instead.
     """
 
-    def __init__(self, source: str, *, serialization: str | None = None) -> None:
+    def __init__(
+        self,
+        source: str,
+        *,
+        serialization: str | None = None,
+        cache: SourceCache | None = None,
+        refresh: bool = False,
+    ) -> None:
         self.source = source
         self.serialization = serialization
+        self.cache = cache
+        self.refresh = refresh
         self.temp_path: Path | None = None
+        self.fallback: Fallback | None = None
 
     def classify(self) -> str:
         """Classify :attr:`source` as a URL or a path.
@@ -191,61 +349,146 @@ class SourceResolver:
         return ACCEPT
 
     def fetch(self) -> Fetched:
-        """Fetch :attr:`source` to a temporary file under a timeout and a byte ceiling.
+        """Fetch :attr:`source`, through :attr:`cache` when there is one.
+
+        With a copy cached, the request asks whether it has changed, and the copy is used
+        when the server says it has not. It is also used when the server cannot be reached,
+        answers with a server error, or the transfer fails, and :attr:`fallback` records
+        why. Any other refusal, such as a 404, is never masked by the copy.
+
+        Returns:
+            The fetched or cached document, with its media type and final URL.
+
+        Raises:
+            CommandError: The document could not be retrieved and no copy covers for it,
+                or the response was too large.
+        """
+        cached = None
+        if self.cache is not None and not self.refresh:
+            cached = self.cache.get(self.source)
+        headers = {"Accept": self.accept()}
+        if cached is not None:
+            headers.update(cached.conditional_headers())
+        try:
+            response = OPENER.open(
+                # S310: classify() admitted only http(s), and OPENER has no other handler.
+                Request(self.source, headers=headers),  # noqa: S310
+                timeout=TIMEOUT_SECONDS,
+            )
+        except HTTPError as exc:
+            exc.close()
+            if cached is not None and exc.code == HTTPStatus.NOT_MODIFIED:
+                self.keep(replace(cached, checked_at=datetime.now(UTC)))
+                return cached.fetched()
+            if cached is not None and exc.code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+                return self.fall_back(cached, self.retrieval_error(exc))
+            raise self.retrieval_error(exc) from exc
+        except OSError as exc:
+            if cached is not None:
+                return self.fall_back(cached, self.retrieval_error(exc))
+            raise self.retrieval_error(exc) from exc
+        with response:
+            try:
+                fetched = self.download(response)
+            except TransferFailed as exc:
+                if cached is not None:
+                    return self.fall_back(cached, exc)
+                raise
+            fetched.path = self.keep(
+                CachedCopy(
+                    path=fetched.path,
+                    content_type=fetched.content_type,
+                    final_url=fetched.final_url,
+                    etag=response.headers.get("ETag"),
+                    last_modified=response.headers.get("Last-Modified"),
+                    checked_at=datetime.now(UTC),
+                )
+            )
+        return fetched
+
+    def keep(self, copy: CachedCopy) -> Path:
+        """Keep a fetched document in :attr:`cache`, when there is one.
+
+        Args:
+            copy: The document. A freshly fetched one is moved out of its temporary file.
+
+        Returns:
+            The file now holding the body: the cached one, or the same one with no cache.
+        """
+        if self.cache is None:
+            return copy.path
+        body = self.cache.store(self.source, copy)
+        if copy.path == self.temp_path:
+            self.temp_path = None
+        return body
+
+    def fall_back(self, cached: CachedCopy, error: CommandError) -> Fetched:
+        """Use the cached copy because the fetch failed, recording why in :attr:`fallback`.
+
+        Args:
+            cached: The copy to use.
+            error: Why the fetch failed.
+
+        Returns:
+            The copy in the form a fetch takes.
+        """
+        self.fallback = Fallback(reason=str(error), checked_at=cached.checked_at)
+        return cached.fetched()
+
+    def download(self, response: HTTPResponse) -> Fetched:
+        """Read a response's body to a temporary file under a byte ceiling and a deadline.
+
+        The file is in :attr:`cache`'s directory when there is one, so keeping it is a move.
+
+        Args:
+            response: The open response.
 
         Returns:
             The temporary file with the response's media type and final URL.
 
         Raises:
-            CommandError: The response was too large or took too long.
-            self.retrieval_error: Opening the connection or reading the body failed, as
-                a ``CommandError`` built by :meth:`retrieval_error`.
+            CommandError: The response was too large.
+            TransferFailed: Reading the body failed or took too long.
         """
-        try:
-            response = OPENER.open(
-                # S310: classify() admitted only http(s), and OPENER has no other handler.
-                Request(self.source, headers={"Accept": self.accept()}),  # noqa: S310
-                timeout=TIMEOUT_SECONDS,
-            )
-        except OSError as exc:
-            raise self.retrieval_error(exc) from exc
-        with response:
-            content_type = response.headers.get_content_type()
-            # The final URL is the base a relative identifier resolves against
-            # (RFC 3986 section 5.1.3, docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
-            final_url = response.url
+        content_type = response.headers.get_content_type()
+        # The final URL is the base a relative identifier resolves against
+        # (RFC 3986 section 5.1.3, docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
+        final_url = response.url
+        if self.cache is None:
             fd, name = tempfile.mkstemp()
-            self.temp_path = Path(name)
-            written = 0
-            started = time.monotonic()
-            with os.fdopen(fd, "wb") as tmp:
-                while True:
-                    try:
-                        chunk = response.read(CHUNK_SIZE)
-                    except OSError as exc:
-                        raise self.retrieval_error(exc) from exc
-                    if not chunk:
-                        break
-                    written += len(chunk)
-                    if written > MAX_RESPONSE_BYTES:
-                        raise CommandError(
-                            str(
-                                _(
-                                    "'%(source)s' exceeded the maximum response size and was abandoned."
-                                )
+        else:
+            fd, name = self.cache.temporary_file()
+        self.temp_path = Path(name)
+        written = 0
+        started = time.monotonic()
+        with os.fdopen(fd, "wb") as tmp:
+            while True:
+                try:
+                    chunk = response.read(CHUNK_SIZE)
+                except OSError as exc:
+                    raise TransferFailed(str(self.retrieval_error(exc))) from exc
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > MAX_RESPONSE_BYTES:
+                    raise CommandError(
+                        str(
+                            _(
+                                "'%(source)s' exceeded the maximum response size and was abandoned."
                             )
-                            % {"source": self.source}
                         )
-                    if time.monotonic() - started > MAX_TOTAL_SECONDS:
-                        raise CommandError(
-                            str(
-                                _(
-                                    "'%(source)s' took too long to transfer and was abandoned."
-                                )
+                        % {"source": self.source}
+                    )
+                if time.monotonic() - started > MAX_TOTAL_SECONDS:
+                    raise TransferFailed(
+                        str(
+                            _(
+                                "'%(source)s' took too long to transfer and was abandoned."
                             )
-                            % {"source": self.source}
                         )
-                    tmp.write(chunk)
+                        % {"source": self.source}
+                    )
+                tmp.write(chunk)
         return Fetched(
             path=self.temp_path, content_type=content_type, final_url=final_url
         )

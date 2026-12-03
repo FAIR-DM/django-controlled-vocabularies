@@ -2,6 +2,7 @@
 
 import inspect
 import re
+import urllib.error
 from io import StringIO
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from django.test import override_settings
 
 from controlled_vocabularies.exchange.skos import import_skos
 from controlled_vocabularies.fields import ConceptField, Vocabulary
+from controlled_vocabularies.management import sources
 from controlled_vocabularies.management.commands import (
     sync_vocabularies as sync_vocabularies_command,
 )
@@ -435,6 +437,155 @@ class TestSyncVocabulariesLoadsWhatFieldsName:
             sync(dry_run=True)
 
         assert not ConceptScheme.objects.exists()
+
+
+def kept_in(directory):
+    """Keep fetched documents in ``directory`` between runs.
+
+    Args:
+        directory: The cache directory.
+
+    Returns:
+        A settings override naming it.
+    """
+    return override_settings(CONTROLLED_VOCABULARIES_CACHE_DIR=directory)
+
+
+@pytest.fixture
+def served_rocks(http_stub):
+    """Serve the rocks vocabulary with validators, and return its address."""
+    http_stub.set_response(
+        "/rocks.ttl",
+        body=(FIXTURES / "rocks.ttl").read_bytes(),
+        content_type="text/turtle",
+        headers={"ETag": '"v1"', "Last-Modified": "Mon, 30 Nov 2026 10:00:00 GMT"},
+    )
+    return http_stub.url + "/rocks.ttl"
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("models_naming_no_vocabulary")
+class TestSyncVocabulariesKeepsWhatItFetches:
+    def test_a_later_run_asks_whether_the_cached_copy_has_changed(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            sync(dry_run=True)
+
+        first, second = http_stub.request_headers
+        assert "If-None-Match" not in first
+        assert second["If-None-Match"] == '"v1"'
+        assert second["If-Modified-Since"] == "Mon, 30 Nov 2026 10:00:00 GMT"
+
+    def test_an_unchanged_vocabulary_is_imported_from_the_cached_copy(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            http_stub.set_response("/rocks.ttl", status=304)
+            sync()
+
+        assert ConceptScheme.objects.get(uri=ROCKS_URI).slug == "rock-type"
+
+    def test_a_server_error_imports_the_cached_copy_and_says_so(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            http_stub.set_response("/rocks.ttl", status=503)
+            _, err = sync()
+
+        assert ConceptScheme.objects.get(uri=ROCKS_URI).slug == "rock-type"
+        assert served_rocks in err
+        assert "copy cached" in err
+        assert "ago" in err
+
+    def test_a_server_that_does_not_answer_imports_the_cached_copy(
+        self, served_rocks, tmp_path, monkeypatch
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+
+            def refuse(*args, **kwargs):
+                raise urllib.error.URLError(ConnectionRefusedError("refused"))
+
+            monkeypatch.setattr(sources.OPENER, "open", refuse)
+            _, err = sync()
+
+        assert ConceptScheme.objects.get(uri=ROCKS_URI).slug == "rock-type"
+        assert "copy cached" in err
+
+    def test_a_transfer_that_times_out_imports_the_cached_copy(
+        self, served_rocks, tmp_path, monkeypatch
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            monkeypatch.setattr(sources, "MAX_TOTAL_SECONDS", -1)
+            _, err = sync()
+
+        assert ConceptScheme.objects.get(uri=ROCKS_URI).slug == "rock-type"
+        assert "copy cached" in err
+
+    def test_a_failure_with_nothing_cached_fails_as_without_a_cache(
+        self, http_stub, tmp_path
+    ):
+        http_stub.set_response("/rocks.ttl", status=503)
+        with (
+            kept_in(tmp_path),
+            declared(rock_type=http_stub.url + "/rocks.ttl"),
+            pytest.raises(CommandError),
+        ):
+            sync()
+
+        assert not ConceptScheme.objects.exists()
+
+    def test_an_address_that_is_no_longer_found_is_never_masked_by_the_cache(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            http_stub.set_response("/rocks.ttl", status=404)
+            with pytest.raises(CommandError):
+                sync()
+
+        assert not ConceptScheme.objects.exists()
+
+    def test_a_document_that_no_longer_parses_is_never_masked_by_the_cache(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            http_stub.set_response(
+                "/rocks.ttl", body=b"this is not turtle <", content_type="text/turtle"
+            )
+            with pytest.raises(CommandError):
+                sync()
+
+        assert not ConceptScheme.objects.exists()
+
+    def test_refresh_downloads_again_without_consulting_the_cache(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            sync(refresh=True)
+            http_stub.set_response("/rocks.ttl", status=503)
+            with pytest.raises(CommandError):
+                sync(refresh=True)
+
+        assert "If-None-Match" not in http_stub.request_headers[1]
+
+    def test_without_a_cache_directory_nothing_is_kept_between_runs(
+        self, http_stub, served_rocks
+    ):
+        with declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            http_stub.set_response("/rocks.ttl", status=503)
+            with pytest.raises(CommandError):
+                sync()
+
+        assert "If-None-Match" not in http_stub.request_headers[1]
 
 
 class TestSyncVocabulariesCommandI18nSweep:

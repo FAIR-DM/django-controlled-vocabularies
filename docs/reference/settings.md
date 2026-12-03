@@ -21,6 +21,20 @@ declarations with `controlled_vocabularies.conf.get_declared_vocabularies()`, wh
 setting, or an empty dict when it is not set.
 [Importing a published vocabulary](../how-to/load-the-vocabularies-your-site-uses.md) covers the command and what each run does.
 
+## `CONTROLLED_VOCABULARIES_CACHE_DIR`
+
+A directory where `sync_vocabularies` keeps every document it fetches from an address, so a later
+run downloads only what changed and still loads a vocabulary whose server is down. It is unset by
+default, and nothing is kept between runs.
+
+```python
+CONTROLLED_VOCABULARIES_CACHE_DIR = BASE_DIR / ".vocabulary-cache"
+```
+
+The directory is created on first use. [Keeping fetched vocabularies between
+runs](../how-to/load-the-vocabularies-your-site-uses.md#keeping-fetched-vocabularies-between-runs)
+covers what a run does with it.
+
 ## `CONTROLLED_VOCABULARIES_BASE_URI`
 
 The base address a URI is composed from when a vocabulary or record is created without one. It

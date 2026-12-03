@@ -10,6 +10,13 @@ All notable changes to this project are documented in this file. The format foll
 
 - **`ConceptsByVocabularyField` draws one search box per vocabulary for a concept field.** Declare it on a form under the name of the model field it fills and list the vocabularies, by URI or by an object with a `uri`. Each box searches only its own vocabulary, is labelled with the vocabulary's name and shows its definition. Every box's choices are saved to the model field together, and concepts the form cannot show are kept. See [choose concepts from several vocabularies](docs/how-to/choose-concepts-from-several-vocabularies.md).
 
+- **`sync_vocabularies` can keep what it fetches between runs.** Name a directory with
+  `CONTROLLED_VOCABULARIES_CACHE_DIR` and each document fetched from an address is kept there. A
+  later run asks the server whether it changed and imports the kept copy when it has not, or when
+  the server cannot be reached, says so. A `404` or a document that no longer parses is still a
+  failure. `--refresh` downloads everything again. See
+  [keeping fetched vocabularies between runs](docs/how-to/load-the-vocabularies-your-site-uses.md#keeping-fetched-vocabularies-between-runs).
+
 ### Changed
 
 - **The browsing pages need django-mvp 0.45.** The `ui` extra now requires
