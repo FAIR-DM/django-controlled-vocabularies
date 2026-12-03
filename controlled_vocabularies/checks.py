@@ -273,7 +273,9 @@ def check_concepts_by_vocabulary_fields(app_configs, **kwargs):
                             "can be saved."
                         )
                         % {
-                            "form": f"{form_class.__module__}.{form_class.__qualname__}",
+                            "form": ".".join(
+                                (form_class.__module__, form_class.__qualname__)
+                            ),
                             "field": name,
                             "vocabulary": uri,
                             "model": model._meta.label,
