@@ -72,10 +72,12 @@ What the field you declare decides:
   `keywords` can still hold several methods.
 - **The label and help text.** They replace the vocabulary's name and definition. A lazy
   translation shows in the reader's language, which helps when the vocabulary has no
-  definition, or none in that language. A box with no help text of its own shows the
-  vocabulary's definition.
+  definition, or none in that language. A field left with Django's default help text of
+  `""` shows the vocabulary's definition. Pass `help_text=False` to show no help text.
 - **Whether the box is required.** A required box must hold a concept before the form saves.
   Like any Django field, a field you declare is required unless you pass `required=False`.
+  An empty required box is reported on the whole field by name, such as "Choose a concept in
+  Main method.". Give the field its own `error_messages={"incomplete": ...}` to word it yourself.
 - **The search box.** A subclass of either field with its own `widget_class` draws its own
   widget, which is how a project styles its boxes.
 

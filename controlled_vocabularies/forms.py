@@ -282,7 +282,13 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         ):
             name, definition = schemes.get(uri, (uri, ""))
             label = getattr(widget, "box_label", None) or name
-            help_text = getattr(widget, "box_help_text", "") or definition
+            # Django's default help text is "": the vocabulary's definition fills it.
+            # False, or None, asks for no help text at all.
+            own = getattr(widget, "box_help_text", "")
+            if own is False or own is None:
+                help_text = ""
+            else:
+                help_text = own or definition
             box_attrs = dict(subwidget["attrs"])
             box_id = box_attrs.get("id", "")
             if help_text and box_id:
@@ -390,8 +396,9 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         fields: The form field for a vocabulary's box, keyed by the vocabulary's URI. A
             :class:`ConceptChoiceField` box takes one concept, a
             :class:`MultiConceptChoiceField` box several. The field's ``label`` and
-            ``help_text`` replace the vocabulary's name and definition, and a required
-            field makes its box required. A vocabulary not named here gets an optional
+            ``help_text`` replace the vocabulary's name and definition; a ``help_text``
+            of ``False`` shows none. A required field makes its box required, and an
+            empty required box is reported by name. A vocabulary not named here gets an optional
             ``MultiConceptChoiceField``.
         **kwargs: Passed to ``MultiValueField``. ``required`` defaults to whether any box
             is required.
@@ -431,6 +438,17 @@ class ConceptsByVocabularyField(forms.MultiValueField):
             field.widget = widget
             widget.box_label = field.label
             widget.box_help_text = field.help_text
+    def clean(self, value):
+        """Name the box in the message for a required box left empty."""
+        names = vocabulary_details(self.vocabulary_uris)
+        generic = self.error_messages["incomplete"]
+        for uri, field in zip(self.vocabulary_uris, self.fields, strict=True):
+            if field.error_messages.get("incomplete") in (generic, getattr(field, "box_incomplete", None)):
+                label = field.label or names.get(uri, (uri, ""))[0]
+                field.box_incomplete = _("Choose a concept in %(box)s.") % {"box": label}
+                field.error_messages["incomplete"] = field.box_incomplete
+        return super().clean(value)
+
     def __deepcopy__(self, memo):
         """Copy the boxes' widgets with the field, and link the copies to their fields."""
         result = super().__deepcopy__(memo)

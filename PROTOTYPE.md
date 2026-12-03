@@ -35,7 +35,8 @@ Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabular
 
 - A box offers only the concepts its model field also accepts, so a box for a vocabulary the model field refuses is empty rather than failing on save.
 - The warning is a system check that reads every model form imported by the URL configuration.
-- A box with an empty help text of its own shows the vocabulary's definition, so there is no way yet to show no help text under a box whose vocabulary has a definition.
+- A declared field left with Django's default help text of `""` shows the vocabulary's definition. `help_text=False` shows none.
+- An empty required box is reported as "Choose a concept in <box>.", unless the field has its own `incomplete` message.
 - The whole field is required when any box is.
 - A box's help text is the vocabulary's `skos:definition`, falling back to `dcterms:description`, in the active language where there is one.
 - When a single-choice box's vocabulary already holds several concepts, the box shows the first and the rest are kept.
@@ -45,7 +46,7 @@ Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabular
 
 - No tests and no review.
 - Styling belongs to the project, not this package. The demo's own template override works round the clipped results and the visible status line until django-mvp-forms styles these widgets: https://github.com/django-mvp/django-mvp-forms/issues/286 and https://github.com/django-mvp/django-mvp-forms/issues/285.
-- A required box that is empty shows Django's generic "Enter a complete value", which doesn't name the box.
+- Every error shows once, on the whole field, rather than under the box it belongs to: Django's sub-fields are never bound to the form, so they have no error spot of their own.
 - The check can't see forms the URL configuration never imports.
 - Lint is not clean (missing docstrings on the demo views).
 
@@ -53,4 +54,4 @@ Branch `prototype-vocabulary-inputs`. Seed with `python manage.py seed_vocabular
 
 - 2026-12-03: The package ships no styling for its widgets: only the mechanics, such as which endpoint a box searches. django-mvp-forms provides styled widgets for these fields.
 - 2026-12-03: A developer declares a form field per vocabulary, keyed by the vocabulary, following Django's `MultiValueField` sub-fields. One way to customise a box: how many concepts it takes, its label, its help text, whether it's required, and its widget. Undeclared boxes fill everything in from the vocabulary.
-- 2026-12-03: A box's label and help text default to its vocabulary's name and definition.
+- 2026-12-03: A box's label and help text default to its vocabulary's name and definition. `help_text=False` turns the help text off.
