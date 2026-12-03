@@ -189,6 +189,9 @@ a [tutorial](https://github.com/FAIR-DM/django-controlled-vocabularies/blob/main
 a [reference](https://github.com/FAIR-DM/django-controlled-vocabularies/blob/main/docs/reference/index.md) and
 [explanations](https://github.com/FAIR-DM/django-controlled-vocabularies/blob/main/docs/explanation/index.md).
 
+To give one concept field a search box per vocabulary, see
+[choosing concepts from several vocabularies](https://github.com/FAIR-DM/django-controlled-vocabularies/blob/main/docs/how-to/choose-concepts-from-several-vocabularies.md).
+
 ## Contributing
 
 Bug reports and feature requests are welcome on the
