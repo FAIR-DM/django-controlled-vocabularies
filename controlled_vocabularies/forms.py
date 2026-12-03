@@ -325,7 +325,7 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
 
         Returns:
             The boxes as a :class:`SortedValue`, and the URIs no box can show: every
-            concept after the first in a box that takes one.
+            concept after the first, by URI, in a box that takes one.
         """
         uris = self.concept_uris(value)
         scheme_of = dict(
@@ -335,7 +335,9 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
         for vocabulary, takes_several in zip(
             self.vocabulary_uris, self.multiple, strict=True
         ):
-            found = [uri for uri in uris if scheme_of.get(uri) == vocabulary]
+            # Sorted, so drawing and cleaning pick the same first concept even though
+            # the record's concepts come back in no fixed order.
+            found = sorted(uri for uri in uris if scheme_of.get(uri) == vocabulary)
             if takes_several:
                 boxes.append(found)
             else:

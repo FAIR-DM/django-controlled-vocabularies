@@ -931,8 +931,13 @@ class TestConceptsByVocabularySingleBox:
         form = self.form_class()(instance=note)
 
         [shown] = form["keywords"].value()
-        assert isinstance(shown, str)
-        assert shown in {first.uri, second.uri}
+        assert shown == min(first.uri, second.uri)
+
+    def test_the_box_shows_the_same_concept_whatever_order_the_record_returns(self):
+        _, first, second, _ = self.held()
+        widget = self.form_class()().fields["keywords"].widget
+
+        assert widget.sort([first, second]) == widget.sort([second, first])
 
     def test_choosing_another_concept_replaces_only_the_one_shown(self):
         scheme, first, second, note = self.held()
