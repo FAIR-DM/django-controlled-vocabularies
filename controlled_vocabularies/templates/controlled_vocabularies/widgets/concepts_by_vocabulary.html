@@ -4,9 +4,10 @@
 {% endcomment %}
 <div data-concepts-by-vocabulary>
   {% for box in widget.boxes %}
-    <div data-vocabulary="{{ box.uri }}">
+    <div data-vocabulary="{{ box.uri }}"{% if box.errors %} data-invalid{% endif %}>
       <label for="{{ box.id }}">{{ box.label }}</label>
       {{ box.html }}
+      {% if box.errors %}<ul id="{{ box.id }}_error">{% for error in box.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
       {% if box.help_text %}<div id="{{ box.id }}_helptext">{{ box.help_text }}</div>{% endif %}
     </div>
   {% endfor %}

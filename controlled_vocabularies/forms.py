@@ -268,9 +268,21 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
 
     template_name = "controlled_vocabularies/widgets/concepts_by_vocabulary.html"
 
+    class Media:
+        js = ["controlled_vocabularies/js/concept-box-aria.js"]
+
     def __init__(self, vocabulary_uris, widgets, attrs=None):
         self.vocabulary_uris = tuple(vocabulary_uris)
         super().__init__(widgets, attrs)
+
+    def use_required_attribute(self, initial):
+        """Leave ``required`` off every box.
+
+        A search box hides the select it fills, so the browser's own check on a
+        required select stops the form with nothing on screen. The field reports an
+        empty required box under the box instead.
+        """
+        return False
 
     @property
     def multiple(self):
@@ -368,14 +380,22 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             box_attrs = dict(subwidget["attrs"])
             box_id = box_attrs.get("id", "")
             help_text = self.box_help_text(widget, scheme)
+            errors = getattr(widget, "box_errors", [])
+            described_by = []
+            if errors and box_id:
+                described_by.append(f"{box_id}_error")
+                box_attrs["aria-invalid"] = "true"
             if help_text and box_id:
-                box_attrs["aria-describedby"] = f"{box_id}_helptext"
+                described_by.append(f"{box_id}_helptext")
+            if described_by:
+                box_attrs["aria-describedby"] = " ".join(described_by)
             boxes.append(
                 {
                     "label": getattr(widget, "box_label", None)
                     or (scheme.display_label() if scheme else "")
                     or uri,
                     "help_text": help_text,
+                    "errors": errors,
                     "uri": uri,
                     "id": box_id,
                     "html": widget.render(
@@ -385,6 +405,20 @@ class ConceptsByVocabularyWidget(forms.MultiWidget):
             )
         context["widget"]["boxes"] = boxes
         return context
+
+
+class ConceptsByVocabularyBoundField(forms.BoundField):
+    """A bound field whose error list leaves out the errors each box shows itself."""
+
+    @property
+    def errors(self):
+        """Return the field's errors, without those that belong to one box.
+
+        ``form.errors`` keeps them all, so the form is still invalid.
+        """
+        errors = self.form.errors.get(self.name)
+        own = [e for e in (errors.as_data() if errors else []) if e.code != "box"]
+        return self.form.error_class(own, renderer=self.form.renderer)
 
 
 class ConceptsByVocabularyField(forms.MultiValueField):
@@ -487,7 +521,7 @@ class ConceptsByVocabularyField(forms.MultiValueField):
                 model_field = candidate
         for widget in self.widget.widgets:
             widget.model_field = model_field
-        return super().get_bound_field(form, field_name)
+        return ConceptsByVocabularyBoundField(form, self, field_name)
 
     def _clean_bound_field(self, bf):
         """Work out the concepts no box shows, then clean the submitted boxes."""
@@ -536,7 +570,13 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         )
 
     def clean(self, value):
-        """Clean the boxes one by one, reporting an empty required box by name."""
+        """Clean the boxes one by one, reporting an empty required box by name.
+
+        Every box's errors are raised with the code ``box`` and kept on the box's widget,
+        which draws them under the box.
+        """
+        for widget in self.widget.widgets:
+            widget.box_errors = []
         if self.disabled and not isinstance(value, SortedValue):
             value = self.widget.decompress(value)
         if not isinstance(value, (list, tuple)):
@@ -549,12 +589,20 @@ class ConceptsByVocabularyField(forms.MultiValueField):
         for index, box in enumerate(self.fields):
             item = value[index] if index < len(value) else None
             if item in self.empty_values and box.required:
-                errors.append(self.box_error(index))
-                continue
-            try:
-                cleaned.append(box.clean(item))
-            except ValidationError as error:
-                errors.extend(error.error_list)
+                box_errors = [self.box_error(index)]
+            else:
+                try:
+                    cleaned.append(box.clean(item))
+                    continue
+                except ValidationError as error:
+                    box_errors = [
+                        ValidationError(message, code="box")
+                        for message in error.messages
+                    ]
+            box.widget.box_errors = [
+                message for e in box_errors for message in e.messages
+            ]
+            errors.extend(box_errors)
         if errors:
             raise ValidationError(errors)
         result = self.compress(cleaned)

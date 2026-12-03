@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from django import forms
+from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.contrib.auth.models import AnonymousUser
@@ -1029,6 +1030,128 @@ class TestConceptsByVocabularyRequiredBoxes:
 
         assert form.is_valid(), form.errors
         assert form.cleaned_data["keywords"] == [self.rock]
+
+
+@pytest.mark.django_db
+class TestConceptsByVocabularyBoxErrors:
+    ASSET = "controlled_vocabularies/js/concept-box-aria.js"
+
+    def setup_method(self):
+        self.rocks = ConceptSchemeFactory(name="Rock type")
+        self.minerals = ConceptSchemeFactory(name="Mineral")
+        self.rock = RecordFactory(scheme=self.rocks)
+        self.mineral = RecordFactory(scheme=self.minerals, label="Quartz")
+
+    def form(self, data, **kwargs):
+        rocks_box = ConceptChoiceField(required=True, help_text="Pick one rock.")
+
+        class Form(forms.Form):
+            keywords = ConceptsByVocabularyField(
+                [self.rocks.uri, self.minerals.uri],
+                fields={self.rocks.uri: rocks_box},
+                **kwargs,
+            )
+
+        form = Form(MultiValueDict(data))
+        form.is_valid()
+        return form
+
+    def box(self, html, scheme):
+        """Return the markup of one box."""
+        parts = html.split('data-vocabulary="')[1:]
+        return {part.split('"', 1)[0]: part for part in parts}[scheme.uri]
+
+    def select_tag(self, box):
+        start = box.index("<select")
+        return box[start : box.index(">", start)]
+
+    def demo_renderer(self):
+        return forms.renderers.TemplatesSetting()
+
+    def demo_html(self, data):
+        templates = [
+            {
+                **settings.TEMPLATES[0],
+                "DIRS": [Path(__file__).resolve().parent.parent / "demo" / "templates"],
+            }
+        ]
+        with override_settings(TEMPLATES=templates):
+            form = self.form(data)
+            form.renderer = self.demo_renderer()
+            return str(form["keywords"])
+
+    def test_a_boxs_error_is_drawn_in_its_box_and_marks_the_box_invalid(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        html = str(form["keywords"])
+
+        rocks = self.box(html, self.rocks)
+        assert "data-invalid" in rocks.split(">", 1)[0]
+        assert '<ul id="id_keywords_0_error"' in rocks
+        minerals = self.box(html, self.minerals)
+        assert "data-invalid" not in minerals.split(">", 1)[0]
+        assert "_error" not in minerals
+
+    def test_a_box_that_has_no_error_keeps_its_value(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        minerals = self.box(
+            rendered_under_an_ambient_request(lambda: str(form["keywords"])),
+            self.minerals,
+        )
+
+        assert "Quartz" in minerals
+
+    def test_a_boxs_error_leaves_the_bound_fields_errors_and_stays_in_the_forms(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        assert [e.code for e in form["keywords"].errors.as_data()] == []
+        assert [e.code for e in form.errors.as_data()["keywords"]] == ["box"]
+
+    def test_a_boxs_own_clean_error_is_a_box_error(self):
+        form = self.form({"keywords_0": ["urn:not-a-concept"]})
+
+        assert form.errors.as_data()["keywords"][0].code == "box"
+        assert form["keywords"].errors.as_data() == []
+        assert "id_keywords_0_error" in str(form["keywords"])
+
+    def test_an_error_about_the_whole_field_stays_with_the_field(self):
+        form = self.form({})
+
+        assert [e.code for e in form["keywords"].errors.as_data()] == ["required"]
+        assert "data-invalid" not in str(form["keywords"])
+
+    def test_the_demos_override_draws_the_error_list_too(self):
+        html = self.demo_html({"keywords_1": [self.mineral.uri]})
+
+        rocks = self.box(html, self.rocks)
+        assert "data-invalid" in rocks.split(">", 1)[0]
+        assert '<ul id="id_keywords_0_error"' in rocks
+
+    def test_a_box_with_an_error_is_marked_invalid_and_described_by_both_texts(self):
+        form = self.form({"keywords_1": [self.mineral.uri]})
+
+        html = str(form["keywords"])
+
+        rocks = self.select_tag(self.box(html, self.rocks))
+        assert 'aria-invalid="true"' in rocks
+        assert 'aria-describedby="id_keywords_0_error id_keywords_0_helptext"' in rocks
+        minerals = self.select_tag(self.box(html, self.minerals))
+        assert "aria-invalid" not in minerals
+
+    def test_no_box_asks_the_browser_to_require_it(self):
+        form = self.form({})
+
+        assert form["keywords"].field.widget.use_required_attribute(None) is False
+        assert " required" not in str(form["keywords"])
+
+    def test_the_widget_ships_the_script_that_copies_the_aria_attributes(self):
+        from django.contrib.staticfiles.finders import find
+
+        widget = ConceptsByVocabularyField([self.rocks.uri]).widget
+
+        assert find(self.ASSET) is not None
+        assert self.ASSET in widget.media._js
 
 
 # Each test mirrors ModelAdmin: wrap the field's own widget, then assign the wrapper
