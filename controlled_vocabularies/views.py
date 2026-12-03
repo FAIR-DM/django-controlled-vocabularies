@@ -120,7 +120,12 @@ class ConceptAutocompleteView(AutocompleteModelView):
             return queryset.none()
         else:
             queryset = queryset.filter(type=Record.Type.CONCEPT)
-        return queryset.filter(scheme__uri=vocabulary)
+        # By id rather than through the join, for the same reason as above: PostgreSQL
+        # can then read a page off the record index in its sort order.
+        schemes = ConceptScheme.objects.filter(uri=vocabulary).values_list(
+            "pk", flat=True
+        )
+        return queryset.filter(scheme__in=list(schemes))
 
     def order_queryset(self, queryset: QuerySet) -> QuerySet:
         """Order by an ordered collection's own sequence while the search box is empty."""
