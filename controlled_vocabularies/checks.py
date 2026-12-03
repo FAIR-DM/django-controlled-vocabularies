@@ -1,5 +1,7 @@
 """System checks for the wiring and declarations of the concept fields."""
 
+import contextlib
+
 from django.apps import apps
 from django.conf import settings
 from django.core import checks
@@ -8,7 +10,7 @@ from django.db import DatabaseError
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
 
-from .fields import ConceptField, MultiConceptField
+from .fields import ConceptField, ConceptFieldMixin, MultiConceptField
 from .models import ConceptScheme, Record
 
 CHECK_ID = "controlled_vocabularies.W001"
@@ -18,6 +20,7 @@ CHECK_ID_MISSING_MIDDLEWARE = "controlled_vocabularies.W004"
 # Its own id rather than W001: projects silence checks by id, and silencing "vocabulary not
 # loaded" says nothing about a mistyped collection or branch URI (FS-016).
 CHECK_ID_MISSING_RESTRICTION_TARGET = "controlled_vocabularies.W005"
+CHECK_ID_BOX_OUTSIDE_MODEL_FIELD = "controlled_vocabularies.W006"
 
 #: The middleware the control's widget needs on the page (``forms.py``). Named
 #: once here for the same reason as :data:`AUTOCOMPLETE_URL_NAME`.
@@ -200,3 +203,84 @@ def check_tomselect_middleware_installed(app_configs, **kwargs):
             id=CHECK_ID_MISSING_MIDDLEWARE,
         )
     ]
+
+
+def form_classes(base=None):
+    """Yield every form class imported so far, depth first.
+
+    Args:
+        base: The class whose subclasses to walk. Defaults to Django's ``BaseForm``.
+
+    Yields:
+        Each subclass of ``base``, then its own subclasses.
+    """
+    from django import forms
+
+    base = base or forms.BaseForm
+    for subclass in base.__subclasses__():
+        yield subclass
+        yield from form_classes(subclass)
+
+
+def check_concepts_by_vocabulary_fields(app_configs, **kwargs):
+    """Warn about every box for a vocabulary its model field refuses.
+
+    Reads the model forms imported by the time the checks run, which is as many as the URL
+    configuration imports through its views. A form nothing has imported by then is not seen.
+    A warning names the form, the field and the vocabulary, once for each.
+    """
+    from django.core.exceptions import FieldDoesNotExist
+    from django.urls import get_resolver
+
+    from .forms import ConceptsByVocabularyField
+
+    # Importing the URL configuration imports the views, and with them most projects' forms.
+    # A URL configuration that fails to import is for Django's own url checks to report, and
+    # this check must still run over the forms already imported.
+    with contextlib.suppress(Exception):
+        get_resolver().url_patterns  # noqa: B018
+
+    warnings = []
+    seen = set()
+    for form_class in form_classes():
+        model = getattr(getattr(form_class, "_meta", None), "model", None)
+        if model is None:
+            continue
+        for name, field in getattr(form_class, "base_fields", {}).items():
+            if not isinstance(field, ConceptsByVocabularyField):
+                continue
+            try:
+                model_field = model._meta.get_field(name)
+            except FieldDoesNotExist:
+                continue
+            if (
+                not isinstance(model_field, ConceptFieldMixin)
+                or not model_field.vocabulary
+            ):
+                continue
+            accepted = set(model_field.vocabulary_uris())
+            for uri in field.vocabulary_uris:
+                key = (form_class, name, uri)
+                if uri in accepted or key in seen:
+                    continue
+                seen.add(key)
+                warnings.append(
+                    checks.Warning(
+                        _(
+                            "%(form)s.%(field)s draws a box for the '%(vocabulary)s' vocabulary, which %(model)s.%(model_field)s does not accept, so the box offers nothing and no concept from it can be saved."
+                        )
+                        % {
+                            "form": f"{form_class.__module__}.{form_class.__qualname__}",
+                            "field": name,
+                            "vocabulary": uri,
+                            "model": model._meta.label,
+                            "model_field": model_field.name,
+                        },
+                        hint=_(
+                            "Add the vocabulary to the model field's vocabulary argument, or remove it from the form field."
+                        ),
+                        obj=form_class,
+                        id=CHECK_ID_BOX_OUTSIDE_MODEL_FIELD,
+                    )
+                )
+    return warnings

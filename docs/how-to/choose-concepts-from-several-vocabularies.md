@@ -75,6 +75,17 @@ field saves them back unchanged:
 - a concept from a vocabulary the form doesn't list;
 - a second concept from a vocabulary whose box takes one. The box shows the first.
 
+## Find a box that offers nothing
+
+A box for a vocabulary the model field doesn't accept offers nothing, and no concept from it can
+be saved. `manage.py check` reports it as `controlled_vocabularies.W006`, once for each form,
+field and vocabulary, naming all three. It stays silent when the model field names no vocabulary,
+when the form is a plain form, and when the model field accepts the vocabulary.
+
+The check reads the model forms that have been imported by the time it runs. It loads your URL
+configuration first, which imports your views and so most forms. A form that no view imports, and
+that nothing else has imported by then, is not checked.
+
 ## Style the boxes
 
 The package draws plain, unstyled markup: a `<div data-concepts-by-vocabulary>` holding one

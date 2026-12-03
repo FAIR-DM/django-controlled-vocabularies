@@ -19,11 +19,13 @@ class ControlledVocabulariesConfig(AppConfig):
             check_concept_autocomplete_route_included,
             check_concept_field_restriction_targets,
             check_concept_field_vocabularies,
+            check_concepts_by_vocabulary_fields,
             check_django_tomselect_installed,
             check_tomselect_middleware_installed,
         )
 
         register(check_concept_field_vocabularies)
+        register(check_concepts_by_vocabulary_fields)
         register(check_concept_field_restriction_targets)
         register(check_concept_autocomplete_route_included)
         register(check_django_tomselect_installed)
