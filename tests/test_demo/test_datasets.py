@@ -3,9 +3,9 @@
 import subprocess
 import sys
 
-# Runs in a fresh interpreter under the demo's own settings, because django.setup() runs once
-# per process and the dataset pages need the demo's apps, URLs and templates. Prints one line
-# per check.
+# Runs in a fresh interpreter under the demo's own settings, because django.setup() runs
+# once per process and the dataset pages need the demo's apps, URLs and templates.
+# Prints one line per check.
 DATASET_SCRIPT = """
 import os, tempfile
 os.environ["DJANGO_SETTINGS_MODULE"] = "demo.settings"
@@ -31,7 +31,8 @@ REGIONS = "http://example.org/study-regions/"
 OTHER = "http://purl.org/dc/dcmitype/Dataset"
 
 client = Client()
-client.force_login(get_user_model().objects.create_superuser("demo", "demo@example.com", "pw"))
+admin = get_user_model().objects.create_superuser("demo", "demo@example.com", "pw")
+client.force_login(admin)
 failures = []
 
 
@@ -56,8 +57,10 @@ for name, response in responses.items():
     check(f"{name} page renders", response.status_code == 200)
 
 check("list names the dataset", dataset.name in responses["list"].content.decode())
-check("detail groups keywords by vocabulary", "Geothermics" in responses["detail"].content.decode())
-check("edit page draws a box per vocabulary", responses["edit"].content.decode().count("data-vocabulary=") == 3)
+detail_html = responses["detail"].content.decode()
+edit_html = responses["edit"].content.decode()
+check("detail groups keywords by vocabulary", "Geothermics" in detail_html)
+check("edit page draws a box per vocabulary", edit_html.count("data-vocabulary=") == 3)
 check(
     "methods page shows W006",
     "controlled_vocabularies.W006" in responses["methods"].content.decode(),
@@ -82,7 +85,8 @@ response = client.post(
 )
 dataset.refresh_from_db()
 after = set(dataset.keywords.values_list("uri", flat=True))
-check("the edit page saves and redirects", response.status_code == 302 and dataset.name == "Renamed survey")
+saved = response.status_code == 302 and dataset.name == "Renamed survey"
+check("the edit page saves and redirects", saved)
 check("the save keeps the concept the form does not list", OTHER in after)
 check("the save keeps the chosen concepts", set(kept) | set(kept_regions) <= after)
 
@@ -94,7 +98,8 @@ print("DATASETS_OK")
 
 class TestDemoDatasets:
     def test_every_page_renders_and_the_edit_page_saves(self):
-        result = subprocess.run(  # noqa: S603 — fixed interpreter, literal script, no user input
+        # Fixed interpreter and a literal script, with no user input.
+        result = subprocess.run(  # noqa: S603
             [sys.executable, "-c", DATASET_SCRIPT],
             capture_output=True,
             text=True,

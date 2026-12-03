@@ -20,8 +20,8 @@ METHODS = "http://example.org/research-methods/"
 REGIONS = "http://example.org/study-regions/"
 DCMI = "http://purl.org/dc/dcmitype/"
 
-#: The datasets to create. A concept of a vocabulary the dataset form does not list is kept
-#: when the form is saved, so the first dataset holds one (DCMI's "Dataset").
+#: The datasets to create. A concept of a vocabulary the dataset form does not list is
+#: kept when the form is saved, so the first dataset holds one (DCMI's "Dataset").
 DATASETS = [
     {
         "name": "North Sea heat flow survey",
@@ -141,8 +141,8 @@ def seed_accounts():
 def seed_datasets():
     """Replace the demo's datasets with the seeded ones.
 
-    Skipped where the demo app is not installed, as in the package's own test project, which
-    has no table for them.
+    Skipped where the demo app is not installed, as in the package's own test project,
+    which has no table for them.
 
     Returns:
         How many datasets were created.

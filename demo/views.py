@@ -60,7 +60,7 @@ class DatasetDetailView(MVPDetailView):
 
 
 class DatasetMethodsView(MVPUpdateView):
-    """Edit a dataset's methods through a form that has a mistake, and show its warning."""
+    """Edit a dataset's methods through a form with a mistake, and show its warning."""
 
     model = Dataset
     template_name = "demo/dataset_methods_form.html"

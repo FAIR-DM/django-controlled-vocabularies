@@ -31,7 +31,7 @@ class DatasetForm(forms.ModelForm):
 
 
 def methods_form_class():
-    """Build a form with a deliberate mistake: a box for a vocabulary the model field refuses.
+    """Build a form with a deliberate mistake: a box its model field refuses.
 
     ``Dataset.methods`` accepts only the data collection methods, so the disciplines box
     offers nothing and ``manage.py check`` warns about it. The class is built when the
