@@ -124,6 +124,32 @@ The check reads the model forms that have been imported by the time it runs. It 
 configuration first, which imports your views and so most forms. A form that no view imports, and
 that nothing else has imported by then, is not checked.
 
+## See where a box's errors show
+
+An error that belongs to one box shows under that box, in a list with the id `<box id>_error`
+(for example `id_keywords_0_error`), and the box's `<div data-vocabulary>` gains `data-invalid`.
+These errors are an empty required box and anything the box's own field refuses, such as a
+concept that doesn't exist. They carry the code `box`. `form.errors` still lists them, so the
+form is invalid, but `form["keywords"].errors` leaves them out so the same message isn't drawn
+twice.
+
+An error about the whole field keeps its own code and stays in `form["keywords"].errors`. That is
+the `required` error when every box is empty, and any error raised by the field's own validators.
+
+A box with errors is also marked for assistive technology: its select gets `aria-invalid="true"`
+and an `aria-describedby` naming its error list and its help text. The field ships a small script
+that copies both onto the search control a person types in, since the search box copies only
+`aria-label`. No box's select carries `required`: the search box hides the select, so the browser
+would block the submit with nothing on screen. The field reports an empty required box under the
+box instead.
+
+If you override the template `controlled_vocabularies/widgets/concepts_by_vocabulary.html`, keep
+both of these, or a box's errors disappear:
+
+- `data-invalid` on the box's `<div data-vocabulary>` when `box.errors` is not empty.
+- `<ul id="{{ box.id }}_error">` listing `box.errors`, drawn only when there are errors, because
+  the select's `aria-describedby` points at that id.
+
 ## Style the boxes
 
 The package draws plain, unstyled markup: a `<div data-concepts-by-vocabulary>` holding one
