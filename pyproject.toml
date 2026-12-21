@@ -209,3 +209,11 @@ non-mirror-paths = [
     "tests/test_demo/test_seed.py",
     "tests/test_demo/test_smoke.py",
 ]
+
+[tool.scriv]
+format = "md"
+fragment_directory = "changelog.d"
+categories = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
+md_header_level = "2"
+md_html_anchors = false
+entry_title_template = "[v{{ version }}] - {{ date.strftime('%Y-%m-%d') }}"
