@@ -882,6 +882,16 @@ class TestVocabularySearchEmptyState:
         assert not [s for s in soup.find_all("script") if "alert(1)" in s.get_text()]
         assert "<script>alert(1)</script>" in soup.body.get_text()
 
+    def test_a_search_matching_nothing_repeats_the_term_outside_the_search_box(
+        self, client
+    ):
+        ConceptSchemeFactory(name="Soil Classification")
+
+        soup = soup_of(client.get(LIST_URL, {"q": "Stratigraphy"}))
+
+        repeated = soup.body.find_all(string=lambda text: "Stratigraphy" in text)
+        assert [t for t in repeated if t.parent.name not in {"script", "textarea"}]
+
 
 @pytest.mark.django_db
 class TestVocabularyDetail:

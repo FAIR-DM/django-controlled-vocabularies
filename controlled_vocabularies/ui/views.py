@@ -68,7 +68,8 @@ class VocabularyListView(StrippedSearchMixin, MVPListView):
 
     model = ConceptScheme
     # The page template only draws the rows as a list. A search that matches nothing gets
-    # django-mvp's no-match state, which repeats the term and offers Clear all as the way back.
+    # django-mvp's no-match state, which offers Clear all as the way back; the page
+    # template adds a line repeating the term, which that state does not.
     template_name = "controlled_vocabularies/ui/conceptscheme_list.html"
     list_item_template = "controlled_vocabularies/ui/conceptscheme_list_item.html"
 

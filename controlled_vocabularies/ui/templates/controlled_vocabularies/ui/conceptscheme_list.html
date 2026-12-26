@@ -1,7 +1,9 @@
 {% extends "list_view.html" %}
+{% load i18n %}
 {% comment %}
   django-mvp's list page with the results drawn as daisyUI list rows, as the vocabulary page draws its
-  concepts. The toolbar, count row, filter panel, pager and empty states are django-mvp's own.
+  concepts. The toolbar, count row, filter panel, pager and empty states are django-mvp's own, except
+  that a search matching nothing also repeats the term, which django-mvp's no-match message does not.
 {% endcomment %}
 {% block page.results %}
   {% if object_list %}
@@ -11,6 +13,11 @@
       {% endfor %}
     </c-list>
   {% else %}
+    {% if request.GET.q %}
+      <p class="text-center text-base-content/70 pt-12">
+        {% blocktrans with term=request.GET.q %}You searched for “{{ term }}”.{% endblocktrans %}
+      </p>
+    {% endif %}
     {{ block.super }}
   {% endif %}
 {% endblock page.results %}
