@@ -139,8 +139,10 @@ class TestSyncVocabulariesLoadsDeclaredVocabularies:
             first, _ = sync()
             second, _ = sync()
 
-        assert "8 records created." in first
-        assert "8 records updated." in second
+        assert "1 vocabulary created." in first
+        assert "7 records created." in first
+        assert "1 vocabulary updated." in second
+        assert "7 records updated." in second
 
     def test_nothing_is_printed_at_verbosity_zero(self):
         with declared(rock_type=FIXTURES / "rocks.ttl"):
@@ -246,6 +248,16 @@ class TestSyncVocabulariesReportsAFailureAndCarriesOn:
         assert ConceptScheme.objects.get().slug == "rock-type"
         assert "missing" in err.getvalue()
 
+    def test_a_missing_source_is_reported_as_one_plain_sentence(self):
+        missing = FIXTURES / "does-not-exist.ttl"
+        err = StringIO()
+        with declared(missing=missing), pytest.raises(CommandError):
+            call_command("sync_vocabularies", stdout=StringIO(), stderr=err)
+
+        assert err.getvalue().splitlines()[0] == (
+            f"missing: '{missing}' could not be found."
+        )
+
     def test_a_refused_source_leaves_nothing_of_its_own_behind(self):
         with (
             declared(loose=FIXTURES / "no_scheme_declared.ttl"),
@@ -288,7 +300,7 @@ class TestSyncVocabulariesDryRun:
             out, _ = sync(dry_run=True)
 
         counts = [int(n) for n in re.findall(r"^\s*(\d+) ", out, re.MULTILINE)]
-        assert counts[0] == 8
+        assert counts[:2] == [1, 7]
         assert not ConceptScheme.objects.exists()
         assert not Record.objects.exists()
 
@@ -356,6 +368,35 @@ class TestSyncVocabulariesLoadsWhatFieldsName:
             sync()
 
         assert ConceptScheme.objects.get(uri=ROCK_TYPE.uri).slug == "rock-type"
+
+    def test_a_declaration_that_fails_is_not_replaced_by_the_fields_source(
+        self, fields_naming
+    ):
+        fields_naming(Vocabulary(ROCK_TYPE.uri, source=FIXTURES / "rock-type.ttl"))
+        err = StringIO()
+
+        with (
+            declared(my_rocks=FIXTURES / "does-not-exist.ttl"),
+            pytest.raises(CommandError),
+        ):
+            call_command("sync_vocabularies", stdout=StringIO(), stderr=err)
+
+        assert not ConceptScheme.objects.exists()
+        assert ROCK_TYPE.uri in err.getvalue()
+
+    def test_a_held_vocabulary_is_still_read_from_its_field_after_a_failed_declaration(
+        self, fields_naming
+    ):
+        fields_naming(Vocabulary(ROCK_TYPE.uri, source=FIXTURES / "rock-type.ttl"))
+        with override_settings(CONTROLLED_VOCABULARIES={}):
+            sync()
+        with (
+            declared(other=FIXTURES / "does-not-exist.ttl"),
+            pytest.raises(CommandError),
+        ):
+            sync()
+
+        assert ConceptScheme.objects.get().uri == ROCK_TYPE.uri
 
     def test_a_declared_vocabulary_named_by_its_uri_is_read_from_the_declaration(
         self, fields_naming

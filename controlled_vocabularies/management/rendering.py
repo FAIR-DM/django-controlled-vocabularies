@@ -2,12 +2,66 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
+from dataclasses import replace
 
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext_lazy
 
+from controlled_vocabularies.exchange.exceptions import (
+    SkosImportError,
+    SkosImportFailed,
+)
 from controlled_vocabularies.exchange.report import ImportReport
+from controlled_vocabularies.models import ConceptScheme
+
+
+def vocabulary_uris(report: ImportReport) -> set[str]:
+    """Return which of the URIs a run created or updated are vocabularies.
+
+    The report lists vocabularies and records together. Read this before a dry run's
+    transaction is rolled back, while the vocabulary is still held.
+
+    Args:
+        report: The run's report.
+
+    Returns:
+        The URIs in ``created`` and ``updated`` that belong to a vocabulary.
+    """
+    return set(
+        ConceptScheme.objects.filter(
+            uri__in=[*report.created, *report.updated]
+        ).values_list("uri", flat=True)
+    )
+
+
+def refusal_message(
+    exc: SkosImportError | SkosImportFailed, *, served: str | None, typed: str
+) -> str:
+    """Return a refused import as plain sentences naming the address the operator typed.
+
+    A redirected address is read from where it was served, so the import names that
+    address. An operator who typed a PURL is told about the address they typed
+    (docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
+
+    Args:
+        exc: The import's refusal.
+        served: The address the document was served from, or ``None`` for a local file.
+        typed: The source as the operator gave it.
+
+    Returns:
+        One line per finding, or the refusal's message, with no list brackets.
+    """
+    if isinstance(exc, SkosImportFailed):
+        findings = [
+            replace(finding, subject=typed) if finding.subject == served else finding
+            for finding in exc.report.fatal
+        ]
+        return "\n".join(finding.render() for finding in findings)
+    message = "\n".join(exc.messages)
+    if served is None:
+        return message
+    return message.replace(f"'{served}'", f"'{typed}'")
 
 
 class ReportRenderer:
@@ -21,12 +75,20 @@ class ReportRenderer:
         dry_run: Add a line stating that nothing was kept, so a dry run's counts are never
             mistaken for a completed import.
         verbosity: Django's ``--verbosity``. At 0 nothing prints.
+        vocabularies: The URIs in the report that are vocabularies. They are counted on
+            their own, so the record counts are of concepts and collections only.
     """
 
     def __init__(
-        self, report: ImportReport, *, dry_run: bool = False, verbosity: int = 1
+        self,
+        report: ImportReport,
+        *,
+        dry_run: bool = False,
+        verbosity: int = 1,
+        vocabularies: Collection[str] = (),
     ) -> None:
         self.report = report
+        self.vocabularies = set(vocabularies)
         self.dry_run = dry_run
         self.verbosity = verbosity
 
@@ -40,20 +102,26 @@ class ReportRenderer:
         # it is raised as a CommandError rather than rendered here.
         if self.verbosity == 0:
             return
+        created = [uri for uri in self.report.created if uri not in self.vocabularies]
+        updated = [uri for uri in self.report.updated if uri not in self.vocabularies]
+        if len(created) < len(self.report.created):
+            yield str(_("1 vocabulary created."))
+        if len(updated) < len(self.report.updated):
+            yield str(_("1 vocabulary updated."))
         yield str(
             ngettext_lazy(
                 "%(count)d record created.",
                 "%(count)d records created.",
-                len(self.report.created),
+                len(created),
             )
-        ) % {"count": len(self.report.created)}
+        ) % {"count": len(created)}
         yield str(
             ngettext_lazy(
                 "%(count)d record updated.",
                 "%(count)d records updated.",
-                len(self.report.updated),
+                len(updated),
             )
-        ) % {"count": len(self.report.updated)}
+        ) % {"count": len(updated)}
         yield str(
             ngettext_lazy(
                 "%(count)d record absent from the source.",

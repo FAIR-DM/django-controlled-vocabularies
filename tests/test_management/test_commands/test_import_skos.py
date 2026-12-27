@@ -60,7 +60,8 @@ class TestImportSkosCommandCreatesAndUpdates:
         assert Record.objects.filter(type=Record.Type.CONCEPT).count() == 5
         assert Record.objects.filter(type__in=Record.COLLECTION_TYPES).count() == 2
         output = out.getvalue()
-        assert count_lines(output)[:2] == [8, 0]
+        assert "1 vocabulary created." in output
+        assert count_lines(output)[:3] == [1, 7, 0]
 
     def test_reimporting_the_same_file_updates_the_rows_in_place_and_reports_updates(
         self, db
@@ -74,7 +75,8 @@ class TestImportSkosCommandCreatesAndUpdates:
         assert dict(Record.objects.values_list("uri", "pk")) == keys_before
         assert ConceptScheme.objects.get(uri=ROCKS_URI).pk == scheme_pk
         output = out.getvalue()
-        assert count_lines(output)[:2] == [0, 8]
+        assert "1 vocabulary updated." in output
+        assert count_lines(output)[:3] == [1, 0, 7]
 
 
 class TestImportSkosCommandHelpIsTranslatable:
@@ -116,6 +118,12 @@ class TestImportSkosCommandRefusesABadPath:
             call_command("import_skos", missing, stdout=StringIO())
         assert missing in str(exc_info.value)
         assert ConceptScheme.objects.count() == 0
+
+    def test_a_missing_path_is_refused_in_one_plain_sentence(self, db):
+        missing = str(FIXTURES / "does-not-exist.ttl")
+        with pytest.raises(CommandError) as exc_info:
+            call_command("import_skos", missing, stdout=StringIO())
+        assert str(exc_info.value) == f"'{missing}' could not be found."
 
     @pytest.mark.skipif(
         hasattr(os, "geteuid") and os.geteuid() == 0,
@@ -418,6 +426,29 @@ class TestImportSkosCommandRefusalPrintsEveryFatalFinding:
         assert exc_info.value.returncode != 0
         assert ConceptScheme.objects.count() == 0
         assert Record.objects.count() == 0
+
+
+class TestImportSkosCommandNamesTheTypedAddressInARefusal:
+    def test_a_redirect_to_a_document_declaring_no_vocabulary_names_the_typed_address(
+        self, db, http_stub
+    ):
+        http_stub.set_response(
+            "/purl",
+            status=302,
+            headers={"Location": http_stub.url + "/served.ttl"},
+        )
+        http_stub.set_response(
+            "/served.ttl",
+            body=(FIXTURES / "no_scheme_declared.ttl").read_bytes(),
+            content_type="text/turtle",
+        )
+        typed = http_stub.url + "/purl"
+
+        with pytest.raises(CommandError) as exc_info:
+            call_command("import_skos", typed, format="turtle", stdout=StringIO())
+
+        assert f"'{typed}'" in str(exc_info.value)
+        assert "served.ttl" not in str(exc_info.value)
 
 
 class TestImportSkosCommandRefusesAnUndeterminedVocabulary:

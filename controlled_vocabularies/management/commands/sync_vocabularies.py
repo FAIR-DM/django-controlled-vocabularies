@@ -26,7 +26,10 @@ from controlled_vocabularies.exchange.report import ImportReport
 from controlled_vocabularies.exchange.skos import import_skos
 from controlled_vocabularies.fields import Vocabulary
 from controlled_vocabularies.management.commands.import_skos import DryRun
-from controlled_vocabularies.management.rendering import ReportRenderer
+from controlled_vocabularies.management.rendering import (
+    ReportRenderer,
+    refusal_message,
+)
 from controlled_vocabularies.management.sources import SourceCache, SourceResolver
 from controlled_vocabularies.models import ConceptScheme
 
@@ -146,6 +149,9 @@ class Command(BaseCommand):
             for slug in slugs
         }
         loaded = set(outcomes.values())
+        # A failed declaration's URI is unknown until its source is read, so it may be any
+        # vocabulary a field names.
+        declaration_failed = None in loaded
         for uri in uris:
             if uri in loaded:
                 continue
@@ -159,6 +165,17 @@ class Command(BaseCommand):
                         dry_run=dry_run,
                         verbosity=verbosity,
                     )
+                continue
+            if held is None and declaration_failed:
+                self.stderr.write(
+                    str(
+                        _(
+                            "%(name)s: not attempted, because a declared vocabulary "
+                            "could not be loaded and may be this one."
+                        )
+                    )
+                    % {"name": uri}
+                )
                 continue
             vocabulary, *others = named[uri]
             outcomes[uri] = self.attempt(
@@ -206,7 +223,7 @@ class Command(BaseCommand):
         except CommandError as exc:
             self.fail(name, exc)
             return None
-        self.render(name, report, dry_run=dry_run, verbosity=verbosity)
+        self.render(name, report, uri, dry_run=dry_run, verbosity=verbosity)
         return uri
 
     def fail(self, name: str, exc: CommandError) -> None:
@@ -219,20 +236,27 @@ class Command(BaseCommand):
         self.stderr.write(str(_("%(name)s: %(error)s")) % {"name": name, "error": exc})
 
     def render(
-        self, name: str, report: ImportReport, *, dry_run: bool, verbosity: int
+        self,
+        name: str,
+        report: ImportReport,
+        uri: str,
+        *,
+        dry_run: bool,
+        verbosity: int,
     ) -> None:
         """Print one vocabulary's report under the name it was loaded by.
 
         Args:
             name: The slug or URI it was named by.
             report: The import's report.
+            uri: The URI of the vocabulary the report is of.
             dry_run: Whether the run was a dry run.
             verbosity: The command's verbosity.
         """
         if verbosity:
             self.stdout.write(name)
         for line in ReportRenderer(
-            report, dry_run=dry_run, verbosity=verbosity
+            report, dry_run=dry_run, verbosity=verbosity, vocabularies={uri}
         ).render():
             self.stdout.write(f"  {line}")
 
@@ -281,12 +305,6 @@ class Command(BaseCommand):
                     raise DryRun(report)  # noqa: TRY301 - must sit inside the block it unwinds
         except DryRun as done:
             return done.report, uri
-        except SkosImportFailed as exc:
-            raise CommandError(
-                "\n".join(finding.render() for finding in exc.report.fatal)
-            ) from exc
-        except SkosImportError as exc:
-            raise CommandError(str(exc)) from exc
         return report, uri
 
     def read(
@@ -333,6 +351,10 @@ class Command(BaseCommand):
                 scheme=scheme,
                 base_uri=resolved.base_uri,
             )
+        except (SkosImportFailed, SkosImportError) as exc:
+            raise CommandError(
+                refusal_message(exc, served=resolved.base_uri, typed=source)
+            ) from exc
         finally:
             resolver.cleanup()
 

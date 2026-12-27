@@ -38,6 +38,25 @@ class TestReportRendererBucketCounts:
         assert all("0" in line for line in lines)
 
 
+class TestReportRendererCountsVocabulariesApart:
+    def test_the_vocabulary_is_counted_on_its_own_line_and_not_as_a_record(self):
+        report = ImportReport(
+            created=["http://example.org/v", "http://example.org/a"],
+            updated=["http://example.org/b"],
+        )
+        lines = [
+            str(line)
+            for line in ReportRenderer(
+                report, vocabularies={"http://example.org/v"}
+            ).render()
+        ]
+        assert lines[:3] == [
+            "1 vocabulary created.",
+            "1 record created.",
+            "1 record updated.",
+        ]
+
+
 class TestReportRendererDryRunLine:
     def test_a_dry_run_renders_one_line_more_than_a_live_run_of_the_same_report(self):
         report = ImportReport()
