@@ -1,4 +1,4 @@
-"""The exceptions raised when reading a published SKOS file (FS-006)."""
+"""The exceptions raised when reading a published SKOS file (FS-005)."""
 
 from __future__ import annotations
 

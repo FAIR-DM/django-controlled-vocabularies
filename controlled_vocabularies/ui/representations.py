@@ -1,4 +1,4 @@
-"""Serve a page's subject as RDF when the request asks for it (FS-018)."""
+"""Serve a page's subject as RDF when the request asks for it (FS-013 US-3, US-5)."""
 
 from django.http import HttpResponse
 from django.http.request import MediaType

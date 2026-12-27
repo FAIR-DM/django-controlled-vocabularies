@@ -1,4 +1,4 @@
-"""Turn a stored document back into an RDF graph (FS-018)."""
+"""Turn a stored document back into an RDF graph (FS-013 US-1)."""
 
 import rdflib
 from rdflib.collection import Collection as RdfList

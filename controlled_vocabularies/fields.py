@@ -420,8 +420,8 @@ def create_membership_model(field, cls):
         from_ = f"from_{from_}"
 
     # Mirrors Django's create_many_to_many_intermediary_model, except the foreign key to
-    # the concept is PROTECT (FS-010) and holds the concept's URI (#220). auto_created keeps the model out of migration
-    # state and deconstruct().
+    # the concept is PROTECT (FS-006 US-5) and holds the concept's URI (#220).
+    # auto_created keeps the model out of migration state and deconstruct().
     meta = type(
         "Meta",
         (),
@@ -613,7 +613,8 @@ class MultiConceptField(ConceptFieldMixin, ManyToManyField):
     def contribute_to_class(self, cls, name, **kwargs):
         """Attach the field, generate its protected through model and add the label and URI accessors."""
         # Skipping ManyToManyField's own contribute_to_class avoids it registering a second
-        # through model of the same name, so its hidden related_name rewrite is repeated here (FS-010).
+        # through model of the same name, so its hidden related_name rewrite is repeated
+        # here (FS-006 US-2).
         if self.remote_field.hidden:
             self.remote_field.related_name = (
                 f"_{cls._meta.app_label}_{cls.__name__.lower()}_{name}_+"

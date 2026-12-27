@@ -3,7 +3,7 @@
 # The re-import half of the pair (see collection_absent_from_source.ttl).
 # "kept" restates its membership unchanged. "dropped" is gone from this file
 # altogether — no triple about it at all, not even a member statement that
-# excludes it — the same "the file simply does not mention it" case T015
+# excludes it — the same "the file simply does not mention it" case FS-005 US-2
 # already covers for a concept.
 
 <http://example.org/vanishing-collections/>

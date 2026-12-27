@@ -1,5 +1,5 @@
 // Tom Select hides the select it replaces and copies only `aria-label` to the control a person uses,
-// so a box's `aria-invalid` and `aria-describedby` are copied onto that control here (FS-019).
+// so a box's `aria-invalid` and `aria-describedby` are copied onto that control here (FS-009 US-15).
 (function () {
     "use strict";
 

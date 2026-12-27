@@ -1,9 +1,9 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# FIX 8 (review, decisions.md D42). Declares no vocabulary of its own — FR-005
-# lets this be imported into any caller-named target — so the same file can
-# be imported first into one vocabulary, then into a second, and the fixed
-# rule under test is what happens to "a"/"b" the second time.
+# FIX 8 (review, FS-005 decisions.md, 006's D42). Declares no vocabulary of its
+# own — FS-005 US-1 lets this be imported into any caller-named target — so the
+# same file can be imported first into one vocabulary, then into a second, and
+# the fixed rule under test is what happens to "a"/"b" the second time.
 
 <http://example.org/reassignment/a>
     a skos:Concept ;

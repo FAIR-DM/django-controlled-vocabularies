@@ -66,7 +66,8 @@ check(
     "controlled_vocabularies.W006" in responses["methods"].content.decode(),
 )
 
-# SC-004: saving the edit page keeps a concept from a vocabulary the form does not list.
+# FS-009 US-13: saving the edit page keeps a concept from a vocabulary the form does
+# not list.
 before = set(dataset.keywords.values_list("uri", flat=True))
 check("the dataset holds a concept the form does not list", OTHER in before)
 kept = sorted(uri for uri in before if uri.startswith(DISCIPLINES))

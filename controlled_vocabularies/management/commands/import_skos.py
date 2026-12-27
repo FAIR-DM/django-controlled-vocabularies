@@ -1,4 +1,4 @@
-"""The ``import_skos`` command, which loads a published SKOS vocabulary (FS-008)."""
+"""The ``import_skos`` command, which loads a published SKOS vocabulary (FS-005)."""
 
 from __future__ import annotations
 

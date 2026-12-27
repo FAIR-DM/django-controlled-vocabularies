@@ -1,7 +1,7 @@
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# Fatal path (decisions.md D3, FR-004): a concept identified only by a blank
+# Fatal path (FS-005 US-1 and decisions.md, 006's D3): a concept identified only by a blank
 # node supplies no identifier that survives re-serialization, so the run must
 # fail and name it rather than inventing or skipping it.
 

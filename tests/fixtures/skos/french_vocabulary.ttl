@@ -1,7 +1,7 @@
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# FR-005/D4: a vocabulary published in French, a language the test site is
+# FS-005 US-4 and decisions.md, 006's D4: a vocabulary published in French, a language the test site is
 # configured for (LANGUAGES = en/de/fr) but is not the site's own default
 # (en). The vocabulary declares itself in French — a single language on its
 # own skos:prefLabel — so its default language must be taken from the file,
