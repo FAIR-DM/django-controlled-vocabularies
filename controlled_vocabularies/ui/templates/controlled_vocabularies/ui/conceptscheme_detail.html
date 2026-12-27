@@ -9,7 +9,8 @@
 {% block page.results %}
   {% comment %}
     A daisyUI list rather than django-mvp's grid of cards: the grid is a <div>, and list rows are <li>.
-    The empty and no-match states are still django-mvp's own.
+    The empty and no-match states are still django-mvp's own, except that a search matching
+    nothing also repeats the term, as the list of vocabularies does.
   {% endcomment %}
   {% if object_list %}
     <c-list>
@@ -18,6 +19,11 @@
       {% endfor %}
     </c-list>
   {% else %}
+    {% if request.GET.q %}
+      <p class="text-center text-base-content/70 pt-12">
+        {% blocktrans with term=request.GET.q %}You searched for “{{ term }}”.{% endblocktrans %}
+      </p>
+    {% endif %}
     {{ block.super }}
   {% endif %}
 {% endblock page.results %}

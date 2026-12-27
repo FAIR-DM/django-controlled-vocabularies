@@ -1760,7 +1760,10 @@ class TestVocabularyDetailConceptSearchEmptyState:
         response = client.get(vocabulary_page(scheme), {"q": "Basalt"})
 
         assert response.status_code == 200
-        assert "Basalt" in response.content.decode()
+        repeated = soup_of(response).body.find_all(
+            string=lambda text: "Basalt" in text
+        )
+        assert [t for t in repeated if t.parent.name not in {"script", "textarea"}]
 
     def test_a_search_matching_nothing_offers_a_link_back_to_the_unsearched_vocabulary(
         self, client
