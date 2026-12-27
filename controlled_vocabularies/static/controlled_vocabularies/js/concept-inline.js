@@ -1,5 +1,5 @@
 // Django's "Add another" fires `formset:added` on a cloned row whose inline script never runs, and
-// django-tomselect does not listen for that event, so the row's control is initialised here (FS-011).
+// django-tomselect does not listen for that event, so the row's control is initialised here (FS-009 US-10).
 (function () {
     "use strict";
 

@@ -18,7 +18,7 @@ CHECK_ID_MISSING_ROUTE = "controlled_vocabularies.W002"
 CHECK_ID_MISSING_INSTALLED_APP = "controlled_vocabularies.W003"
 CHECK_ID_MISSING_MIDDLEWARE = "controlled_vocabularies.W004"
 # Its own id rather than W001: projects silence checks by id, and silencing "vocabulary not
-# loaded" says nothing about a mistyped collection or branch URI (FS-016).
+# loaded" says nothing about a mistyped collection or branch URI (FS-008 US-5).
 CHECK_ID_MISSING_RESTRICTION_TARGET = "controlled_vocabularies.W005"
 CHECK_ID_BOX_OUTSIDE_MODEL_FIELD = "controlled_vocabularies.W006"
 
@@ -188,7 +188,7 @@ def check_django_tomselect_installed(app_configs, **kwargs):
 def check_tomselect_middleware_installed(app_configs, **kwargs):
     """Warn when ``TomSelectMiddleware`` is not in ``MIDDLEWARE``."""
     # Nothing raises without it: the widget renders an empty <select> with no search control, so
-    # this check is the only report (FS-011).
+    # this check is the only report (FS-009 US-2).
     if TOMSELECT_MIDDLEWARE in settings.MIDDLEWARE:
         return []
     return [

@@ -1,10 +1,11 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# T034's own dedicated fixture pair (D28's own "prefer a new fixture" counsel,
-# followed by T029's collection_lifecycle pair too). "kept" is restated by
-# both files; "dropped" exists only here, so a re-import against the updated
-# file must report it absent, the way a concept in that position already is
-# (T015) — not delete it, and not leave its membership silently unreported.
+# FS-005 US-2's own dedicated fixture pair (the "prefer a new fixture" counsel of
+# FS-005 decisions.md, 006's D28, followed by FS-005 US-6's collection_lifecycle
+# pair too). "kept" is restated by both files; "dropped" exists only here, so a
+# re-import against the updated file must report it absent, the way a concept in
+# that position already is (FS-005 US-2) — not delete it, and not leave its
+# membership silently unreported.
 
 <http://example.org/vanishing-collections/>
     a skos:ConceptScheme ;

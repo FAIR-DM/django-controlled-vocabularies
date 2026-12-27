@@ -89,7 +89,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     # Between SessionMiddleware and CommonMiddleware, as Django requires. Without it every request
-    # reads in LANGUAGE_CODE, so a concept page could not show the language fallback (FS-015).
+    # reads in LANGUAGE_CODE, so a concept page could not show the language fallback (FS-012 US-2).
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -128,7 +128,7 @@ TEMPLATES = [
 ROOT_URLCONF = "demo.urls"
 
 # Must match where demo/urls.py mounts the ui routes ("/browse/"), or a local vocabulary's
-# identifier does not lead back to its page, which controlled_vocabularies.ui.W001 reports (FS-014).
+# identifier does not lead back to its page, which controlled_vocabularies.ui.W001 reports (FS-010 US-1).
 CONTROLLED_VOCABULARIES_BASE_URI = "http://localhost:8000/browse"
 
 # The demo's seed vocabularies, loaded by `manage.py sync_vocabularies` (seed_demo runs it).

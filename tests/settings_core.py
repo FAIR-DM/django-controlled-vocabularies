@@ -1,7 +1,7 @@
 """Minimal Django settings for the core-only test configuration."""
 
 # Stays free of controlled_vocabularies.ui and every ui dependency: the core-only boot
-# test boots against it to prove the core starts with nothing ui installed (FS-013).
+# test boots against it to prove the core starts with nothing ui installed (FS-010 US-1).
 
 SECRET_KEY = "test-key-not-for-production"
 

@@ -1,4 +1,4 @@
-"""The structured outcome of one import run (FS-006)."""
+"""The structured outcome of one import run (FS-005)."""
 
 from __future__ import annotations
 

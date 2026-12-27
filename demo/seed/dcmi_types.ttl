@@ -4,8 +4,8 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 # The DCMI Type Vocabulary, published by the Dublin Core Metadata Initiative at these stable
-# URIs — real, recognisable content rather than invented placeholder text (013-find-a-vocabulary
-# task brief, T016). Declared in demo/settings.py and loaded by sync_vocabularies, so this
+# URIs — real, recognisable content rather than invented placeholder text (FS-014 US-2).
+# Declared in demo/settings.py and loaded by sync_vocabularies, so this
 # file's own skos:ConceptScheme declaration is what the demo's vocabulary lands as: one fixed
 # by an external publisher, i.e. "Imported" on the vocabulary list.
 
@@ -36,7 +36,7 @@
     skos:topConceptOf <http://purl.org/dc/dcmitype/> ;
     skos:prefLabel "Dataset"@en ;
     skos:altLabel "Data set"@en ;
-    # A common misspelling (T016, US-3): the reader never sees this, only a search for it
+    # A common misspelling (FS-011 US-4): the reader never sees this, only a search for it
     # finds the concept, which is the one thing about a hidden label a page cannot show.
     skos:hiddenLabel "Datset"@en ;
     skos:definition "Data encoded in a defined structure."@en .

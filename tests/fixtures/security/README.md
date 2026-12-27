@@ -18,11 +18,11 @@ through would fail locally rather than quietly making a real request.
 
 Refused by `scan_rdf_xml`, which runs the bytes through `defusedxml.sax` before rdflib
 sees them. rdflib's RDF/XML parser calls `xml.sax.make_parser()` itself and accepts no
-parser argument, so a defused parser cannot simply be substituted (decisions.md D9).
+parser argument, so a defused parser cannot simply be substituted (FS-005 decisions.md, 006's D9).
 
 | File | What it is | The vulnerability |
 |---|---|---|
-| `entity_bomb.rdf` | Eight nested entity declarations, each expanding the one below it five times | Exponential entity expansion, the "billion laughs" denial of service. A ~500-byte document expands to a single 781,250-character literal, unbounded in the document's own size (research.md R3). Refused as `EntitiesForbidden`. |
+| `entity_bomb.rdf` | Eight nested entity declarations, each expanding the one below it five times | Exponential entity expansion, the "billion laughs" denial of service. A ~500-byte document expands to a single 781,250-character literal, unbounded in the document's own size (FS-005 research.md, 006's R3). Refused as `EntitiesForbidden`. |
 | `external_entity.rdf` | An entity declared `SYSTEM "file:///etc/hostname"`, referenced from `rdf:value` | Classic XXE local-file disclosure — the parser reads a server-side file into the graph. Also refused as `EntitiesForbidden`: declaring any entity is enough, so this route and the bomb above close together. |
 | `external_dtd.rdf` | A `DOCTYPE` naming an external DTD subset over HTTP | Server-side request forgery. Parsing fetches an attacker-named URL, which leaks that the file was processed and can be pointed at internal hosts. Refused as `ExternalReferenceForbidden`. |
 | `ordinary.rdf` | A valid one-concept SKOS document with no `DOCTYPE` at all | **Negative control.** Must pass untouched. |
@@ -30,7 +30,7 @@ parser argument, so a defused parser cannot simply be substituted (decisions.md 
 ## JSON-LD
 
 Refused by `scan_json_ld`. rdflib resolves a context reference through `urlopen` with no
-allowlist, against a remote host or a local `file://` path (decisions.md D36). This
+allowlist, against a remote host or a local `file://` path (FS-005 decisions.md, 006's D36). This
 feature reads a file, never a URL, so any reference that triggers a fetch is refused
 before rdflib sees the document.
 
@@ -40,7 +40,7 @@ before rdflib sees the document.
 |---|---|---|
 | `remote_context_string.jsonld` | `"@context"` as a bare string URL | The plainest form of the fetch. Refused with code `jsonld_remote_context_forbidden`. |
 | `remote_context_array.jsonld` | The same URL as one entry in an `@context` array, alongside a legitimate inline term map | Proves the scan walks array contexts instead of only checking the top-level string form. |
-| `remote_context_nested_array.jsonld` | The same URL one level deeper, inside an array *within* the `@context` array | `Context._prep_sources` recurses into a nested array to any depth and fetches every string it reaches; the scan's array branch used to check only string and object entries, so this shape passed it (SEC-701, decisions.md D19). |
+| `remote_context_nested_array.jsonld` | The same URL one level deeper, inside an array *within* the `@context` array | `Context._prep_sources` recurses into a nested array to any depth and fetches every string it reaches; the scan's array branch used to check only string and object entries, so this shape passed it (SEC-701, FS-005 decisions.md, 008's D19). |
 
 ### `@import` inside a context
 
@@ -48,7 +48,7 @@ before rdflib sees the document.
 and resolves a string value through the same `urlopen`-backed path a string `@context`
 uses. An inline object context was previously waved through on the reasoning that it
 "carries nothing to resolve", which was false — this is the measured defect behind
-decisions.md D47. All five are refused with code `jsonld_context_import_forbidden`.
+FS-005 decisions.md, 006's D47. All five are refused with code `jsonld_context_import_forbidden`.
 
 | File | Where the `@import` hides |
 |---|---|

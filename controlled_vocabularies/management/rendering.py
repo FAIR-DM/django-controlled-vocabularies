@@ -1,4 +1,4 @@
-"""Rendering an import report as translated terminal lines (FS-008)."""
+"""Rendering an import report as translated terminal lines (FS-005 US-11)."""
 
 from __future__ import annotations
 

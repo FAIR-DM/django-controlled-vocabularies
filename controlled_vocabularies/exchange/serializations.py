@@ -1,4 +1,4 @@
-"""The RDF serializations the installed rdflib can write a graph in (FS-018)."""
+"""The RDF serializations the installed rdflib can write a graph in (FS-013 US-2)."""
 
 from __future__ import annotations
 

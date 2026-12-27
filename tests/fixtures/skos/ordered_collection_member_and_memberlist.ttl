@@ -1,6 +1,6 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# FIX 11 (review, decisions.md D44). memberList narrows member rather than
+# FIX 11 (review, FS-005 decisions.md, 006's D44). memberList narrows member rather than
 # replacing it: gamma and alpha are named by both, in memberList's own
 # order; beta is named only by skos:member, and must not disappear.
 

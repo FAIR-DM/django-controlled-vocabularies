@@ -33,13 +33,13 @@ dependencies = [
     # that imports them — deptry fails a declared-but-unused dependency, so the
     # born-green scaffold stays lean.
     "defusedxml>=0.7.1,<0.8",
-    # The RDF parsing boundary (research.md R1). Moved here from the dev group in
-    # this same commit — T006/skos.py is the first code that imports it at
-    # runtime (decisions.md D12).
+    # The RDF parsing boundary (FS-005 research.md, 006's R1). Moved here from the
+    # dev group in this same commit — skos.py (FS-005 US-1) is the first code that
+    # imports it at runtime (FS-005 decisions.md, 006's D12).
     "rdflib>=7.6.0,<8",
-    # The search-as-you-type endpoint and its form fields (FR-002, FR-015). This
+    # The search-as-you-type endpoint and its form fields (FS-009 US-1, US-2). This
     # package's own views.py and forms.py are the code that imports it at runtime
-    # (research.md, decisions.md D9).
+    # (FS-009 research.md and decisions.md, 011's D9).
     "django-tomselect>=2026.6.2,<2027",
 ]
 
@@ -47,7 +47,7 @@ dependencies = [
 Homepage = "https://github.com/FAIR-DM/django-controlled-vocabularies"
 
 [project.optional-dependencies]
-# The opt-in browsing front end (013-find-a-vocabulary, FR-012). Optional: the
+# The opt-in browsing front end (FS-010 US-1). Optional: the
 # core package carries no UI dependency, only controlled_vocabularies/ui/
 # imports it (test_ui/test_architecture.py, test_ui/test_packaging.py prove
 # the isolation). django-mvp's own floor is Python >=3.12 while this package's
@@ -191,10 +191,10 @@ exempt-paths = ["controlled_vocabularies/management/sources.py"]
 # check them against: test_architecture.py takes the package boundary as its
 # subject, test_boot.py takes the core booting with the UI app absent,
 # test_packaging.py takes pyproject.toml, and test_templates.py takes the
-# shipped templates directly (013-find-a-vocabulary tasks.md T001, T004).
+# shipped templates directly (FS-010 US-1).
 # Each tests/test_demo/ module below has the same shape of exception: its subject is the demo
 # project as a whole — booting, seeding, or being served — not one module under
-# controlled_vocabularies/ (013-find-a-vocabulary T015). Listed as exact files rather than a
+# controlled_vocabularies/ (FS-014). Listed as exact files rather than a
 # directory prefix so a stray new test under tests/test_demo/ is still checked.
 non-mirror-paths = [
     "tests/test_ui/test_architecture.py",

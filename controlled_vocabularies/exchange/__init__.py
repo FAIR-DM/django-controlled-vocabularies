@@ -1,4 +1,4 @@
-"""The SKOS import entry point, its report and its exceptions (FS-006)."""
+"""The SKOS import entry point, its report and its exceptions (FS-005)."""
 
 from controlled_vocabularies.exchange.exceptions import (
     SkosImportError,

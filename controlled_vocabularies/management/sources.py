@@ -1,4 +1,4 @@
-"""Classifying a command source and fetching it when it is a URL (FS-008)."""
+"""Classifying a command source and fetching it when it is a URL (FS-005 US-9, FS-007 US-5)."""
 
 from __future__ import annotations
 

@@ -34,7 +34,7 @@ def check_mvp_installed(app_configs, **kwargs):
 def check_vocabulary_detail_route(app_configs, **kwargs):
     """Warn when the ``vocabulary-detail`` route is mounted away from the base URI's path."""
     # Identifiers come from CONTROLLED_VOCABULARIES_BASE_URI, never a URL reversal, so nothing else
-    # compares the two (FS-014). A warning because a reverse proxy may resolve them correctly.
+    # compares the two (FS-010 US-1). A warning because a reverse proxy may resolve them correctly.
     placeholder = "check-placeholder-slug"
     try:
         detail_path = reverse(

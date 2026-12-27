@@ -62,7 +62,7 @@ table and is exact.
 ### Rejected alternatives
 
 **A tree library such as django-treebeard or django-mptt.** These store one parent for each node,
-and SKOS allows a concept several broader concepts (spec 003, FR-001). They keep a second source of
+and SKOS allows a concept several broader concepts (FS-003 US-1). They keep a second source of
 truth beside the documents, which then disagree. They also break on a cycle, which a published
 vocabulary can contain, and on a link to a concept not held here.
 

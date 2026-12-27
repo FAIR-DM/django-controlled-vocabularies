@@ -9,7 +9,7 @@ from django.urls import reverse
 
 class TestConceptAutocompleteUrl:
     # The test project mounts the package under `widget/`, never the root, so a
-    # hard-coded path in the widget's `url` argument would fail here (FS-011).
+    # hard-coded path in the widget's `url` argument would fail here (FS-009 US-2).
     def test_reverses_under_the_project_chosen_prefix(self):
         assert (
             reverse("controlled_vocabularies:concept-autocomplete")

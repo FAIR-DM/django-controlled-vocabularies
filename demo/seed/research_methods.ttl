@@ -5,20 +5,20 @@
 # No skos:ConceptScheme is declared in this file — demo/management/commands/seed_demo.py loads
 # it against a vocabulary created directly here, in the demo, so it lands as authored here
 # rather than imported from a publisher: the same no_scheme_declared.ttl shape this package's
-# own test suite uses (013-find-a-vocabulary task brief, T016).
+# own test suite uses (FS-014 US-2).
 
 <http://example.org/research-methods/fieldwork>
     a skos:Concept ;
     skos:prefLabel "Fieldwork"@en ;
     skos:altLabel "Field work"@en ;
-    # A common misspelling (T016, US-3): the reader never sees this, only a search for it
+    # A common misspelling (FS-011 US-4): the reader never sees this, only a search for it
     # finds the concept, which is the one thing about a hidden label a page cannot show.
     skos:hiddenLabel "Feildwork"@en ;
     skos:definition "Data collected through direct observation or measurement at a study site."@en ;
-    # 015-read-single-record T024: a German-only note, carrying no English value of its
+    # FS-014: a German-only note, carrying no English value of its
     # own — read under a German reading language it shows directly, while the English-only
     # skos:definition above falls back to its English value on the very same page, so the
-    # demo walk exercises both halves of FR-005 (a value in the reading language, and a
+    # demo walk exercises both halves of FS-012 US-2 (a value in the reading language, and a
     # value with none falling back to the vocabulary's own default) in one request.
     skos:scopeNote "Erhoben durch unmittelbare Beobachtung oder Messung am Studienort."@de .
 
@@ -34,7 +34,7 @@
     a skos:Concept ;
     skos:prefLabel "Survey"@en ;
     skos:definition "Data gathered by questionnaire or structured interview."@en ;
-    # 015-read-single-record T024, FR-010: a survey carried out at the study site is a form
+    # FS-014, FS-003 US-5, FS-012 US-4: a survey carried out at the study site is a form
     # of fieldwork — the hierarchical pair the demo walk follows in both directions, since
     # skos:narrower is derived from this one stored statement rather than stated separately.
     skos:broader <http://example.org/research-methods/fieldwork> .
@@ -49,7 +49,7 @@
     skos:relatedMatch <http://purl.org/dc/dcmitype/Image> ;
     schema:keywords "satellite"@en .
 
-# One of each kind (T020, FR-018, decisions.md D9): a plain set, and a deliberately
+# One of each kind (FS-014 US-2 and decisions.md, 014's D9): a plain set, and a deliberately
 # sequenced grouping, both loaded through the package's own importer
 # (controlled_vocabularies.exchange.import_skos) rather than a fixture behind it. Placed
 # in this file rather than dcmi_types.ttl: this vocabulary's own concept URIs already

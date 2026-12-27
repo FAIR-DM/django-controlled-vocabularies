@@ -1,4 +1,4 @@
-"""Import a published SKOS file into records and report what the run did (FS-006)."""
+"""Import a published SKOS file into records and report what the run did (FS-005)."""
 
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 {# @prop term_uri:string | description:"The URI the term's CURIE abbreviates, shown on hover and read by assistive technology." #}
 {# @prop entries:list | description:"The values, each a dict of text and, for a link, uri, href and identifier_id." #}
 <c-vars term term_uri entries />
-{# Namespaced under cotton/controlled_vocabularies/: a top-level data_field.html would shadow django-mvp's own for projects installing both (FS-015). #}
+{# Namespaced under cotton/controlled_vocabularies/: a top-level data_field.html would shadow django-mvp's own for projects installing both (FS-012). #}
 {# The two literal classes below are copied from django-mvp's data_field.html, whose prebuilt stylesheet omits any class its own templates do not use. #}
 {% comment %}
   The .tooltip span wraps the link because daisyUI reveals it on :has(:focus-visible), which matches a
