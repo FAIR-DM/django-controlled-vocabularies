@@ -81,7 +81,7 @@ print("DEMO_BASE_ADDRESS_OK")
 
 
 class TestDemoBaseAddress:
-    def test_the_vocabulary_created_in_code_sits_under_the_base_address_not_the_imported(
+    def test_a_vocabulary_made_in_code_sits_under_the_base_address_not_an_import(
         self, tmp_path
     ):
         env = dict(os.environ, DEMO_DB_PATH=str(tmp_path / "demo.sqlite3"))
