@@ -42,6 +42,6 @@ it: `controlled_vocabularies.W005` names the model, the field and the missing co
 
 A collection the publisher marked as ordered (`skos:OrderedCollection`) buys a field restricted to
 it one more thing. The concept search offers the collection's members in the publisher's sequence
-while the search box is still empty, then falls back to relevance order as soon as someone types.
+while the search box is still empty, then falls back to the search's own order, by name, as soon as someone types.
 No order is promised anywhere else, including a `ModelForm`'s rendered choices and any unordered
 collection.

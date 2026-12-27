@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import inspect
+import json
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from django.core.management.base import CommandError
 
 from controlled_vocabularies.management import sources
-from controlled_vocabularies.management.sources import SourceResolver
+from controlled_vocabularies.management.sources import (
+    CachedCopy,
+    SourceCache,
+    SourceResolver,
+)
 from tests.i18n_sweep import visit_management_source
 
 
@@ -307,6 +313,77 @@ class TestSourceResolverSerializationLadder:
             resolver.resolve()
         assert "--format" in str(exc_info.value)
         resolver.cleanup()
+
+
+class TestSourceCache:
+    ADDRESS = "http://example.org/vocab.ttl"
+
+    @pytest.fixture
+    def cache(self, tmp_path):
+        return SourceCache(tmp_path / "kept")
+
+    @pytest.fixture
+    def kept(self, cache, tmp_path):
+        """Keep a copy of ADDRESS and return the cache's body and metadata files."""
+        cache.directory.mkdir()
+        body = tmp_path / "incoming.part"
+        body.write_bytes(b"kept body")
+        cache.store(
+            self.ADDRESS,
+            CachedCopy(
+                path=body,
+                content_type="text/turtle",
+                final_url=self.ADDRESS,
+                etag='"v1"',
+                last_modified=None,
+                checked_at=datetime(2026, 11, 30, tzinfo=UTC),
+            ),
+        )
+        return cache.paths(self.ADDRESS)
+
+    def test_a_kept_copy_is_returned_with_what_was_stored(self, cache, kept):
+        copy = cache.get(self.ADDRESS)
+
+        assert copy is not None
+        assert copy.path.read_bytes() == b"kept body"
+        assert copy.etag == '"v1"'
+        assert copy.final_url == self.ADDRESS
+
+    def test_an_address_never_kept_has_no_copy(self, cache, kept):
+        assert cache.get("http://example.org/other.ttl") is None
+
+    def test_a_corrupt_metadata_file_counts_as_no_copy(self, cache, kept):
+        _, meta = kept
+        meta.write_text('{"final_url": "http://example.org/vo')
+
+        assert cache.get(self.ADDRESS) is None
+
+    def test_a_metadata_file_missing_a_required_key_counts_as_no_copy(
+        self, cache, kept
+    ):
+        _, meta = kept
+        data = json.loads(meta.read_text())
+        del data["final_url"]
+        meta.write_text(json.dumps(data))
+
+        assert cache.get(self.ADDRESS) is None
+
+    def test_metadata_without_its_body_counts_as_no_copy(self, cache, kept):
+        body, _ = kept
+        body.unlink()
+
+        assert cache.get(self.ADDRESS) is None
+
+    def test_a_local_path_is_never_copied_into_the_cache(self, cache, tmp_path):
+        local = tmp_path / "vocab.ttl"
+        local.write_text("@prefix skos: <http://www.w3.org/2004/02/skos/core#> .")
+        resolver = SourceResolver(str(local), cache=cache)
+
+        resolved = resolver.resolve()
+        resolver.cleanup()
+
+        assert resolved.path == str(local)
+        assert not cache.directory.exists()
 
 
 class TestSourcesI18nSweep:

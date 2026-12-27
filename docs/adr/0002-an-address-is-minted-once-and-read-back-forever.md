@@ -1,6 +1,6 @@
 # ADR 0002 — A record's address is minted once and read back forever
 
-**Status:** accepted
+**Status:** accepted. Two points are superseded by [ADR 0024](0024-a-vocabulary-is-stored-as-documents-of-its-published-statements.md): a record created on this site keeps the slug it was first saved with, made from its label once, and a stored slug is not validated on import, so the import report has no bucket for a record set aside. A matched record keeps whatever slug it holds.
 
 ## Decision
 

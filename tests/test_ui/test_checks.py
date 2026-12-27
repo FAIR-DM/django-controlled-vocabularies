@@ -26,6 +26,7 @@ class TestCheckMVPInstalled:
 
         assert len(errors) == 1
         assert errors[0].id == CHECK_ID
+        assert "django-controlled-vocabularies[ui]" in errors[0].msg
 
     def test_reported_object_is_an_error_not_a_warning(self, monkeypatch):
         monkeypatch.setitem(sys.modules, "mvp", None)
@@ -52,6 +53,9 @@ class TestCheckVocabularyDetailRoute:
         warning = warnings[0]
         assert isinstance(warning, django_checks.Warning)
         assert warning.id == CHECK_ID_ROUTE_MISMATCH
+        assert (
+            0 <= warning.msg.index("'/vocabularies/'") < warning.msg.index("'/browse'")
+        )
 
     @override_settings(ROOT_URLCONF="tests.urls_core")
     def test_reports_nothing_when_the_routes_are_not_mounted_at_all(self):

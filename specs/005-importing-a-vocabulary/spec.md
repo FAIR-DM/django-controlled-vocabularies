@@ -178,7 +178,9 @@ Delivered before this spec was written; described from the code in https://githu
 4. **Given** a source declaring more than one vocabulary, **When** the command is run with it, **Then** the importer's refusal is printed unchanged.
 5. **Given** a source that imports and leaves records it no longer mentions in place, **When** the command finishes, **Then** the exit status is zero, because leaving them is a completed import.
 
-### US-13 — A developer imports one of several vocabularies a file declares by naming it
+### US-13 — A developer imports one of several vocabularies a file declares by naming it — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/308
 
 Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/290
 

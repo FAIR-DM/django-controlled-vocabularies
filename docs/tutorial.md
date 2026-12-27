@@ -17,8 +17,8 @@ The four commands run through `uv run` so they use the environment the install j
 whatever `python` on the shell's path happens to be — on many systems there is no `python` there
 at all.
 
-`migrate` builds the database, `seed_demo` loads two small vocabularies and a set of sign-in
-accounts into it, `build_docs` builds this documentation with Sphinx, and `runserver` serves the
+`migrate` builds the database, `seed_demo` loads four vocabularies, a few datasets and a set of
+sign-in accounts into it, `build_docs` builds this documentation with Sphinx, and `runserver` serves the
 site at `http://127.0.0.1:8000/`.
 
 The demo's pages are this documentation: the root address opens its front page at
@@ -51,6 +51,15 @@ on a fresh checkout either.
 page in German — `curl -H "Accept-Language: de" http://127.0.0.1:8000/browse/data-collection-methods/fieldwork/`,
 or a browser configured for German — shows the German note directly and falls back to the English
 definition, exactly as [a concept's own page](reference/a-concepts-own-page.md) describes.
+
+The other two vocabularies seeded are the earth science disciplines and the study regions. They
+are not declared in `CONTROLLED_VOCABULARIES`: the dataset pages draw a keyword box from each, and
+`seed_demo` loads them from files in the demo's `seed` folder. The Demo group's Datasets entry, at
+`http://127.0.0.1:8000/datasets/`, is where to try the concept field in a form. It lists the
+seeded datasets. A dataset's page shows its keywords grouped by vocabulary, and its edit page has a
+box for each vocabulary. The methods page, reached from a dataset, edits the methods through a
+form with a deliberate mistake in it, and shows the `controlled_vocabularies.W006` warning on
+purpose.
 
 `seed_demo` is destructive and idempotent: it clears every vocabulary before loading, so running
 it again returns the demo to the same seeded state whatever was added or removed before —

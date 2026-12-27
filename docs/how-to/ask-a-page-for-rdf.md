@@ -131,7 +131,11 @@ class TermView(RepresentationMixin, DetailView):
 ```
 
 The mixin also puts `rdf_alternates` in the template context, the list the page head's alternate
-links are drawn from.
+links are drawn from, and `rdf_downloads`, the list the side panel's download links are drawn
+from. Each entry of `rdf_downloads` is a dict of a `label` and an `href`, one for every format
+offered, sorted by label.
+`<c-controlled-vocabularies.rdf-representations :downloads="rdf_downloads" />` draws it as the
+"Alternate representations" panel.
 
 The mixin answers in `get()`, after the view's `dispatch()`, so an access rule such as
 `LoginRequiredMixin` applies to the RDF exactly as it does to the page.

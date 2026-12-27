@@ -57,10 +57,14 @@ every concept in the vocabulary before paging divides the results — not only t
 viewed. A search matching nothing says so, repeats what was searched for, and offers **Clear all**
 as the way back to the whole vocabulary.
 
-Case is ignored, with the same database-dependent limit disclosed on [the list of vocabularies](finding-a-vocabulary.md): SQLite folds ASCII
-letters only, so a concept labelled *Ökologie* is found by *ÖKOLOGIE* and not by *ökologie*;
-PostgreSQL folds the whole of Unicode and matches either way
-([ADR 0014](../adr/0014-database-collation-differences-are-disclosed-not-repaired.md)).
+Case is ignored, with one limit that belongs to the database rather than to this package. SQLite
+folds case for ASCII letters only, so a concept labelled *Ökologie* is found by *ÖKOLOGIE* and not
+by *ökologie*; PostgreSQL folds the whole of Unicode and matches either way. Django
+[documents this](https://docs.djangoproject.com/en/stable/ref/databases/#substring-matching-and-case-sensitivity)
+and does not work around it, and neither does this package, because nothing above the database can
+([ADR 0014](../adr/0014-database-collation-differences-are-disclosed-not-repaired.md)). It matters
+for any site whose concepts are labelled in German, French, Greek or Russian. The list of
+vocabularies does not meet the limit, because its search runs in Python.
 
 Searching by address works the same as searching in the box: the demo project's own DCMI Type
 Vocabulary carries a concept named *Dataset* with a hidden label of `Datset`, a plausible

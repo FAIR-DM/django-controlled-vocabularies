@@ -271,7 +271,7 @@ class TestSharedCollectionArgument:
     def test_collection_defaults_to_none(self, field_class):
         assert field_class(vocabulary=ROCK_TYPE.uri).collection is None
 
-    def test_collection_stores_the_slug(self, field_class):
+    def test_collection_stores_the_uri(self, field_class):
         field = field_class(vocabulary=ROCK_TYPE.uri, collection=CORE_SAMPLES)
 
         assert field.collection == CORE_SAMPLES
@@ -459,6 +459,40 @@ class TestCollectionRestrictionResolves:
 
         assert admitted == set(members)
 
+    def test_a_member_no_concept_holds_admits_nothing_and_raises_nothing(
+        self, field_class
+    ):
+        scheme = ConceptSchemeFactory(name="Rock Type")
+        collection, members = collection_with_members(
+            scheme=scheme, labels=("Granite",)
+        )
+        collection.data["skos:member"].append({"@id": f"{ROCK_TYPE.uri}/never-loaded"})
+        collection.save()
+
+        admitted = admitted_by(
+            field_class(vocabulary=ROCK_TYPE.uri, collection=collection.uri)
+        )
+
+        assert admitted == set(members)
+
+    def test_a_member_that_is_a_collection_or_in_another_vocabulary_is_not_admitted(
+        self, field_class
+    ):
+        scheme = ConceptSchemeFactory(name="Rock Type")
+        collection, members = collection_with_members(
+            scheme=scheme, labels=("Granite",)
+        )
+        inner, _ = collection_with_members(scheme=scheme, labels=("Basalt",))
+        foreign = RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+        collection.data["skos:member"] += [{"@id": inner.uri}, {"@id": foreign.uri}]
+        collection.save()
+
+        admitted = admitted_by(
+            field_class(vocabulary=ROCK_TYPE.uri, collection=collection.uri)
+        )
+
+        assert admitted == set(members)
+
     def test_a_collection_that_does_not_exist_admits_nothing(self, field_class):
         ConceptSchemeFactory(name="Rock Type")
         RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
@@ -575,6 +609,22 @@ class TestBranchRestrictionResolves:
 
         assert admitted == {root}
         assert foreign not in admitted
+
+
+# limit_choices_to is re-resolved on every read, so a restriction cached at
+# construction fails here.
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_class", [ConceptField, MultiConceptField])
+class TestVocabularyRestrictionResolvesLive:
+    def test_a_vocabulary_loaded_after_construction_is_offered_on_the_next_read(
+        self, field_class
+    ):
+        field = field_class(vocabulary=ROCK_TYPE.uri)
+        assert admitted_by(field) == set()
+
+        concept = RecordFactory(scheme=ConceptSchemeFactory(name="Rock Type"))
+
+        assert admitted_by(field) == {concept}
 
 
 # limit_choices_to is re-resolved on every read, so a restriction cached at
@@ -1935,6 +1985,39 @@ class TestConceptFieldBranchFormChoices:
         assert form.has_error("rock_type")
 
 
+class CoreSampleForm(forms.ModelForm):
+    """Plain ``ModelForm`` over ``CoreSample``."""
+
+    class Meta:
+        model = CoreSample
+        fields = ["name", "rock_type"]
+
+
+@pytest.mark.django_db
+class TestConceptFieldCollectionFormChoices:
+    def test_form_field_offers_exactly_the_collections_members(self):
+        scheme = ConceptSchemeFactory(name="Rock Type")
+        _, members = collection_with_members(
+            scheme=scheme, name="Core Samples", labels=("Granite", "Basalt")
+        )
+        RecordFactory(scheme=scheme, label="Marble")
+
+        choices = set(CoreSampleForm().fields["rock_type"].queryset)
+
+        assert choices == set(members)
+
+    def test_form_submission_of_a_non_member_is_rejected(self):
+        scheme = ConceptSchemeFactory(name="Rock Type")
+        collection_with_members(scheme=scheme, name="Core Samples", labels=("Granite",))
+        outsider = RecordFactory(scheme=scheme, label="Marble")
+
+        form = CoreSampleForm(data={"name": "Sample", "rock_type": outsider.uri})
+
+        assert not form.is_valid()
+        assert form.has_error("rock_type", code="invalid_choice")
+        assert CoreSample.objects.count() == 0
+
+
 class SpecimenForm(forms.ModelForm):
     """Plain ``ModelForm`` over ``Specimen``."""
 
@@ -2279,6 +2362,13 @@ class TestFieldsChecksI18nVisitorCatchesAViolation:
 
     def test_catches_a_bare_error_messages_dict_value(self):
         visitor = visit_fields_checks_source("error_messages = {'invalid': 'boom'}\n")
+
+        assert visitor.bare_literals == ["boom"]
+
+    def test_catches_a_bare_literal_answered_as_an_http_response(self):
+        visitor = visit_fields_checks_source(
+            "return HttpResponse('boom', status=400)\n"
+        )
 
         assert visitor.bare_literals == ["boom"]
 

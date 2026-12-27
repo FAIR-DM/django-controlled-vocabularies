@@ -34,6 +34,10 @@ costs them the search.
 Every search surface that follows this one inherits both halves, the behaviour and the duty to
 state it. That covers searching concepts inside a vocabulary, and any later search across them.
 
+Since vocabularies became JSON documents, the list of vocabularies searches in Python, which folds
+the whole of Unicode, so its search no longer meets the limit. The searches of concepts, in the
+concept search control and on a vocabulary's own page, still do.
+
 ## Revisit if
 
 The package stops supporting SQLite for anything but its own tests, or PostgreSQL becomes a

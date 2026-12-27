@@ -488,6 +488,21 @@ class TestCheckSurvivesUnmigratedDatabase:
 
         assert list(form.fields["rock_type"].queryset) == []
 
+    @pytest.mark.django_db
+    def test_a_form_for_a_several_concept_field_offers_no_choices_and_does_not_raise(
+        self,
+    ):
+        class DepositForm(forms.ModelForm):
+            class Meta:
+                model = Deposit
+                fields = ["name", "rock_types"]
+
+        RecordFactory(scheme=ConceptSchemeFactory(name="Mineral"))
+
+        form = DepositForm()
+
+        assert list(form.fields["rock_types"].queryset) == []
+
 
 class TestCheckConceptAutocompleteRouteIncluded:
     def test_warns_when_the_route_is_not_included(self):

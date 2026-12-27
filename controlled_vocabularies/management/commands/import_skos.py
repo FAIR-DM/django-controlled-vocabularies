@@ -102,6 +102,7 @@ class Command(BaseCommand):
                             serialization=resolved.serialization,
                             base_uri=resolved.base_uri,
                         )
+                        vocabularies = ReportRenderer.vocabulary_uris(report)
                         raise DryRun(report)  # noqa: TRY301 - must sit inside the block it unwinds
                 except DryRun as done:
                     report = done.report
@@ -111,16 +112,21 @@ class Command(BaseCommand):
                     serialization=resolved.serialization,
                     base_uri=resolved.base_uri,
                 )
-        except SkosImportFailed as exc:
-            # str(exc) is one generic line; every finding is only on exc.report.fatal.
+                vocabularies = ReportRenderer.vocabulary_uris(report)
+        except (SkosImportFailed, SkosImportError) as exc:
+            # str(exc) is one generic line or a list's repr; the sentences are in the
+            # findings and the messages.
             raise CommandError(
-                "\n".join(finding.render() for finding in exc.report.fatal)
+                ReportRenderer.refusal_message(
+                    exc, served=resolved.base_uri, typed=source
+                )
             ) from exc
-        except SkosImportError as exc:
-            raise CommandError(str(exc)) from exc
         finally:
             resolver.cleanup()
         for line in ReportRenderer(
-            report, dry_run=dry_run, verbosity=options["verbosity"]
+            report,
+            dry_run=dry_run,
+            verbosity=options["verbosity"],
+            vocabularies=vocabularies,
         ).render():
             self.stdout.write(line)

@@ -24,7 +24,7 @@ preferred label. Where another row already holds the slug, a number is added (`g
 
 A row's place in its vocabulary is what keeps its slug distinct, and the database enforces that. A
 vocabulary's slug is unique across the site, and a record's slug is unique within its vocabulary.
-A URI is unique across the site as well.
+A URI is unique among vocabularies, and unique among records. It is not checked across the two: a file that gave a vocabulary and a record one URI would be saying they are the same resource, and such a file is malformed.
 
 Nothing stops you changing a stored `uri` or `slug` by writing around the model, for example with
 `QuerySet.update()`. That is deliberate. A published identifier is not supposed to move, but
