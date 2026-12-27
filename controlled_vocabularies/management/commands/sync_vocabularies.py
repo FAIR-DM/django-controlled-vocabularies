@@ -26,9 +26,7 @@ from controlled_vocabularies.exchange.report import ImportReport
 from controlled_vocabularies.exchange.skos import import_skos
 from controlled_vocabularies.fields import Vocabulary
 from controlled_vocabularies.management.commands.import_skos import DryRun
-from controlled_vocabularies.management.rendering import (
-    ReportRenderer,
-)
+from controlled_vocabularies.management.rendering import ReportRenderer
 from controlled_vocabularies.management.sources import SourceCache, SourceResolver
 from controlled_vocabularies.models import ConceptScheme
 

@@ -16,9 +16,7 @@ from controlled_vocabularies.exchange.exceptions import (
 )
 from controlled_vocabularies.exchange.report import ImportReport
 from controlled_vocabularies.exchange.skos import import_skos
-from controlled_vocabularies.management.rendering import (
-    ReportRenderer,
-)
+from controlled_vocabularies.management.rendering import ReportRenderer
 from controlled_vocabularies.management.sources import SourceResolver
 
 
