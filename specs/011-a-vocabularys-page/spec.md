@@ -69,7 +69,9 @@ Delivered before this spec was written; described from the code in https://githu
 11. **Given** a search matching nothing, **When** the results are shown, **Then** the page says nothing matched and offers a link back to the whole vocabulary; a vocabulary holding no concepts, with no search, offers no such link, and a search of nothing but whitespace is not a search.
 12. **Given** a row found by a search, **When** its label is followed, **Then** it reaches the concept's own page.
 
-### US-5 — A person whose search inside a vocabulary matched nothing sees the term repeated
+### US-5 — A person whose search inside a vocabulary matched nothing sees the term repeated — **delivered**
+
+Delivered in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/308
 
 Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/292
 
