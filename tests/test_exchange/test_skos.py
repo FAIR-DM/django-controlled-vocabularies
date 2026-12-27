@@ -1329,3 +1329,32 @@ class TestRefusedRuns:
         assert finding.params == {"target": target.uri}
         assert not target.records.exists()
         assert ConceptScheme.objects.count() == 1
+
+    def test_naming_one_of_two_declared_vocabularies_imports_that_one(self):
+        target = ConceptSchemeFactory(uri="http://example.org/alpha/")
+
+        report = import_skos(FIXTURES / "two_vocabularies.ttl", scheme=target)
+
+        assert list(target.records.values_list("uri", flat=True)) == [
+            "http://example.org/alpha/one"
+        ]
+        assert ConceptScheme.objects.count() == 1
+        assert report.fatal == []
+
+    def test_the_records_placed_in_the_other_vocabulary_are_named_held_elsewhere(self):
+        target = ConceptSchemeFactory(uri="http://example.org/alpha/")
+
+        report = import_skos(FIXTURES / "two_vocabularies.ttl", scheme=target)
+
+        assert report.held_elsewhere == ["http://example.org/beta/two"]
+        assert not Record.objects.filter(uri="http://example.org/beta/two").exists()
+
+    def test_naming_a_vocabulary_neither_declared_is_refused_and_writes_nothing(self):
+        target = ConceptSchemeFactory()
+
+        with pytest.raises(SkosImportFailed) as excinfo:
+            import_skos(FIXTURES / "two_vocabularies.ttl", scheme=target)
+
+        assert fatal_reasons(excinfo) == {FatalReason.VOCABULARY_TARGET_MISMATCH}
+        assert not Record.objects.exists()
+        assert ConceptScheme.objects.count() == 1

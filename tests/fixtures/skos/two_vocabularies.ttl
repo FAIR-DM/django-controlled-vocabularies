@@ -4,8 +4,8 @@
 # A file declaring two vocabularies with an equal claim on its concepts: one
 # concept belongs to each. Nothing in the file says which one the import is
 # about, so a run naming no target is refused rather than resolved by the
-# alphabet. Naming one of them as the target refuses the other as a mismatch,
-# since its own statements would have nowhere to go.
+# alphabet. Naming one of them as the target imports that one and leaves the
+# other's concepts to its own import.
 
 <http://example.org/alpha/>
     a skos:ConceptScheme ;

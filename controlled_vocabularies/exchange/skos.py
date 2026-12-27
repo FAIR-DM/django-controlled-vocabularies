@@ -196,14 +196,16 @@ class SkosImporter:
         declared = [node for node in nodes if self.identifiable(node)]
 
         if self.target is not None:
+            named = rdflib.URIRef(self.target.uri)
+            if named in declared:
+                return named
             for node in declared:
-                if str(node) != self.target.uri:
-                    self.report.add_fatal(
-                        FatalReason.VOCABULARY_TARGET_MISMATCH,
-                        str(node),
-                        target=self.target.uri,
-                    )
-            return declared[0] if declared and not self.report.fatal else None
+                self.report.add_fatal(
+                    FatalReason.VOCABULARY_TARGET_MISMATCH,
+                    str(node),
+                    target=self.target.uri,
+                )
+            return None
         if not declared:
             self.report.add_fatal(FatalReason.VOCABULARY_UNDETERMINED, source_label)
         elif len(declared) > 1:
