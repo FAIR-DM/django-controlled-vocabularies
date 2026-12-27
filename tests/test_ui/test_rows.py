@@ -254,6 +254,44 @@ class TestPropertyRowsLinks:
             kwargs={"slug": scheme.slug, "collection_slug": collection.slug},
         )
 
+    def test_a_link_to_a_concept_of_another_vocabulary_held_here_uses_its_slug(self):
+        other = RecordFactory(label="Igneous rock")
+        concept = RecordFactory(
+            data=labelled("Granite", statements={"skos:related": [{"@id": other.uri}]})
+        )
+
+        rows = PropertyRows(concept, "en").build()
+
+        (entry,) = row_for(rows, "skos:related")["entries"]
+        assert other.scheme_id != concept.scheme_id
+        assert entry["text"] == f"{other.scheme.slug}:{other.slug}"
+        assert entry["href"] == reverse(
+            "controlled_vocabularies_ui:concept-detail",
+            kwargs={"slug": other.scheme.slug, "concept_slug": other.slug},
+        )
+
+    def test_a_link_to_a_deleted_record_is_its_uri_and_a_link_when_a_web_address(
+        self,
+    ):
+        gone = RecordFactory(label="Igneous rock", uri="https://example.org/gone")
+        urn = RecordFactory(label="Basalt", uri="urn:example:gone")
+        concept = RecordFactory(
+            data=labelled(
+                "Granite",
+                statements={
+                    "skos:related": [{"@id": gone.uri}, {"@id": urn.uri}],
+                },
+            )
+        )
+        gone.delete()
+        urn.delete()
+
+        rows = PropertyRows(concept, "en").build()
+
+        web, plain = row_for(rows, "skos:related")["entries"]
+        assert (web["text"], web["href"]) == ("https://example.org/gone",) * 2
+        assert plain == {"text": "urn:example:gone"}
+
     def test_the_vocabulary_row_links_to_the_vocabularys_own_page(self):
         concept = RecordFactory(label="Granite")
 
@@ -443,6 +481,38 @@ class TestPropertyRowsOfACollection:
         assert [
             entry["uri"] for entry in row_for(rows, "skos:memberList")["entries"]
         ] == [member.uri for member in members]
+
+    def test_a_member_of_another_vocabulary_held_here_uses_its_own_slug(self):
+        collection, (own,) = collection_with_members(labels=("Granite",))
+        foreign = RecordFactory(label="Basalt")
+        collection.data["skos:member"].append({"@id": foreign.uri})
+        collection.save()
+
+        rows = PropertyRows(collection, "en").build()
+
+        _, entry = row_for(rows, "skos:member")["entries"]
+        assert foreign.scheme_id != collection.scheme_id
+        assert entry["text"] == f"{foreign.scheme.slug}:{foreign.slug}"
+        assert entry["href"] == reverse(
+            "controlled_vocabularies_ui:concept-detail",
+            kwargs={"slug": foreign.scheme.slug, "concept_slug": foreign.slug},
+        )
+
+    def test_a_member_no_record_holds_is_its_uri_and_a_link_when_a_web_address(self):
+        collection, (member,) = collection_with_members(labels=("Granite",))
+        collection.data["skos:member"] += [
+            {"@id": "https://example.org/never-held"},
+            {"@id": "urn:example:never-held"},
+        ]
+        collection.save()
+        member.delete()
+
+        rows = PropertyRows(collection, "en").build()
+
+        deleted, web, plain = row_for(rows, "skos:member")["entries"]
+        assert deleted["text"] == member.uri
+        assert (web["text"], web["href"]) == ("https://example.org/never-held",) * 2
+        assert plain == {"text": "urn:example:never-held"}
 
     def test_the_type_row_names_the_kind_of_collection(self):
         ordered, _ = collection_with_members(ordered=True)

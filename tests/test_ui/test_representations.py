@@ -6,12 +6,14 @@ from bs4 import BeautifulSoup
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.management import call_command
 from django.urls import include, path, reverse
+from django.views.generic import DetailView
 from rdflib.collection import Collection
 from rdflib.namespace import SKOS
 
 from controlled_vocabularies.exchange.serializations import Serialization
 from controlled_vocabularies.models import ConceptScheme, Record
 from controlled_vocabularies.ui import representations
+from controlled_vocabularies.ui.representations import RepresentationMixin
 from controlled_vocabularies.ui.views import ConceptDetailView
 from demo.management.commands.seed_demo import Command as SeedDemoCommand
 from tests.conftest import RdfReadBack
@@ -31,8 +33,30 @@ class GuardedConceptView(LoginRequiredMixin, ConceptDetailView):
     """A concept page behind a login requirement, as a consuming project might mount it."""
 
 
+class OwnTermView(RepresentationMixin, DetailView):
+    """A project's own view, built as the documentation shows: the mixin and a DetailView."""
+
+    model = Record
+
+    def get_representation_subject(self):
+        """Return the record the view is of."""
+        return self.get_object()
+
+
+class OwnViewWithNoSubject(RepresentationMixin, DetailView):
+    """A view that uses the mixin and never says what its subject is."""
+
+    model = Record
+
+
 urlpatterns = [
     path("vocabularies/", include("controlled_vocabularies.ui.urls")),
+    path("own/<int:pk>/", OwnTermView.as_view(), name="own-term"),
+    path(
+        "own-no-subject/<int:pk>/",
+        OwnViewWithNoSubject.as_view(),
+        name="own-no-subject",
+    ),
     path(
         "guarded/<str:slug>/<str:concept_slug>/",
         GuardedConceptView.as_view(),
@@ -425,6 +449,34 @@ class TestAccessControl:
 
 
 @pytest.mark.django_db
+@pytest.mark.urls("tests.test_ui.test_representations")
+class TestMixinOnAProjectsOwnView:
+    def test_a_detail_view_built_from_the_mixin_is_served_as_turtle(
+        self, client, subjects, rdf_read_back
+    ):
+        concept = subjects["concept"]
+
+        response = client.get(
+            reverse("own-term", args=[concept.pk]), headers={"Accept": "text/turtle"}
+        )
+
+        assert response.status_code == 200
+        assert response["Content-Type"].split(";")[0] == "text/turtle"
+        assert rdf_read_back.same_statements(read(response), concept.to_graph())
+
+    def test_a_view_that_does_not_say_what_its_subject_is_is_refused(
+        self, client, subjects
+    ):
+        concept = subjects["concept"]
+
+        with pytest.raises(NotImplementedError):
+            client.get(
+                reverse("own-no-subject", args=[concept.pk]),
+                headers={"Accept": "text/turtle"},
+            )
+
+
+@pytest.mark.django_db
 class TestAlternateLinks:
     def test_the_head_names_the_four_alternatives_in_order(self, client, subject):
         soup = BeautifulSoup(ask(client, subject, BROWSER).content, "html.parser")
@@ -456,6 +508,21 @@ class TestDownloadMenu:
         assert sorted(link["href"] for link in links) == sorted(
             f"?format={s.name}" for s in Serialization.all()
         )
+
+    def test_the_side_panel_lists_the_formats_by_label_ignoring_case(
+        self, client, subject
+    ):
+        soup = BeautifulSoup(ask(client, subject, BROWSER).content, "html.parser")
+
+        links = soup.body.select("a[download][href^='?format=']")
+
+        by_label = sorted(Serialization.all(), key=lambda s: s.label.casefold())
+        assert [link["href"] for link in links] == [
+            f"?format={s.name}" for s in by_label
+        ]
+        assert [link.get_text(strip=True) for link in links] == [
+            s.label for s in by_label
+        ]
 
     def test_each_download_is_an_attachment_of_its_format(self, client, subject):
         soup = BeautifulSoup(ask(client, subject, BROWSER).content, "html.parser")
