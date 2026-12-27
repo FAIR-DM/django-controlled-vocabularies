@@ -6,7 +6,9 @@ A site rarely uses one vocabulary, and the vocabularies it uses have to be in it
 
 ## User stories
 
-### US-1 — A developer declares the site's vocabularies and loads them with one command
+### US-1 — A developer declares the site's vocabularies and loads them with one command — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -19,7 +21,9 @@ A site rarely uses one vocabulary, and the vocabularies it uses have to be in it
 7. **Given** a vocabulary that loads, **When** the command prints its report, **Then** the report comes under the slug or URI it was loaded by and says how many records were created, updated and absent from the source, as `import_skos` reports; at verbosity 0 nothing is printed.
 8. **Given** a site that declares nothing and whose models name no vocabulary, **When** the command runs, **Then** it loads nothing and succeeds.
 
-### US-2 — A developer limits a run to some vocabularies, or rehearses it
+### US-2 — A developer limits a run to some vocabularies, or rehearses it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -28,7 +32,9 @@ A site rarely uses one vocabulary, and the vocabularies it uses have to be in it
 3. **Given** `--dry-run`, **When** the command finishes, **Then** every report was printed and nothing was kept, for the declared vocabularies and for those fields name alike.
 4. **Given** `--dry-run` and a source that fails, **When** the command finishes, **Then** it still fails.
 
-### US-3 — A developer's deploy stops when a vocabulary cannot be loaded
+### US-3 — A developer's deploy stops when a vocabulary cannot be loaded — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -38,7 +44,9 @@ A site rarely uses one vocabulary, and the vocabularies it uses have to be in it
 4. **Given** a declared source that declares no vocabulary of its own, **When** a vocabulary is already held under its key, **Then** the source is loaded into that vocabulary; **when** nothing is held there, **then** it is refused, because there is nothing to load it into.
 5. **Given** a declared key that is not a valid slug, or a declaration with no `source`, **When** the command runs, **Then** that declaration is reported as a failure and the others still load.
 
-### US-4 — A developer installing a reusable app gets the vocabularies its models name
+### US-4 — A developer installing a reusable app gets the vocabularies its models name — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -50,7 +58,9 @@ A site rarely uses one vocabulary, and the vocabularies it uses have to be in it
 6. **Given** a field whose source publishes a vocabulary other than the URI it names, **When** the command runs, **Then** that source is refused and nothing of it is kept, the others still load, and the command exits non-zero.
 7. **Given** a vocabulary a field names, already loaded, **When** the command runs again, **Then** it is updated in place and no row is duplicated.
 
-### US-5 — A developer keeps the vocabularies a site fetches between runs
+### US-5 — A developer keeps the vocabularies a site fetches between runs — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

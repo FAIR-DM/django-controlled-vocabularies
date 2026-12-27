@@ -6,7 +6,9 @@ Concepts link to one another through a broader/narrower hierarchy and a symmetri
 
 ## User stories
 
-### US-1 — A developer reads the broader, narrower and related concepts a concept states
+### US-1 — A developer reads the broader, narrower and related concepts a concept states — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -16,7 +18,9 @@ Concepts link to one another through a broader/narrower hierarchy and a symmetri
 4. **Given** "Granite" stating "Quartz" under `skos:related`, **When** `linked_uris("skos:related")` is read, **Then** it returns the URI of "Quartz".
 5. **Given** a concept that states no broader, narrower or related link, **When** `linked_uris()` is read for any of the three, **Then** the result is an empty list.
 
-### US-2 — A developer finds the records that link to a concept
+### US-2 — A developer finds the records that link to a concept — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 The other end of a link is read, never stored: the concepts narrower than "Igneous rock" that state it from their own side are the records linking to it under `skos:broader`.
 
@@ -28,7 +32,9 @@ The other end of a link is read, never stored: the concepts narrower than "Igneo
 4. **Given** a record that states the same link twice, **When** `linking_to()` is read, **Then** the record is returned once.
 5. **Given** records none of which link to a URI, **When** `linking_to()` is read for it, **Then** the result is empty.
 
-### US-3 — A developer relies on the links table staying in step with the documents
+### US-3 — A developer relies on the links table staying in step with the documents — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -43,7 +49,9 @@ The other end of a link is read, never stored: the concepts narrower than "Igneo
 9. **Given** a site upgrading whose records have no `Link` rows yet, **When** migration `0003_record_links` is applied, **Then** each record's rows are built once, however many batches the records span, and the migration can be reversed.
 10. **Given** a `Link` row, **When** it is shown as text, **Then** it reads as the source's URI, the predicate and the target.
 
-### US-4 — A developer stores a vocabulary's links as its publisher stated them
+### US-4 — A developer stores a vocabulary's links as its publisher stated them — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -52,7 +60,9 @@ The other end of a link is read, never stored: the concepts narrower than "Igneo
 3. **Given** a concept stating a link to a concept of another vocabulary, or to a URI no record of the site holds, **When** it is saved, **Then** the statement and its `Link` row are stored as given.
 4. **Given** a broader chain whose top concept states the bottom one as broader, closing a loop, **When** the records are saved, **Then** every statement is stored, no error is raised, and nothing walks the hierarchy on the save.
 
-### US-5 — A person reading a concept's page sees each relation from both ends
+### US-5 — A person reading a concept's page sees each relation from both ends — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

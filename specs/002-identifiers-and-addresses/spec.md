@@ -6,7 +6,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 
 ## User stories
 
-### US-1 — A developer relies on a row keeping the URI its publisher gave it
+### US-1 — A developer relies on a row keeping the URI its publisher gave it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -17,7 +19,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 5. **Given** a record matched by its URI on a later import, **When** the import replaces its document, **Then** its URI is not rewritten, normalised or re-cased.
 6. **Given** a `urn:` identifier, or an identifier in any other scheme that cannot carry executable content, **When** it is imported, **Then** it is held verbatim.
 
-### US-2 — A developer looks a row up by its URI
+### US-2 — A developer looks a row up by its URI — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -26,7 +30,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 3. **Given** a URI no record holds, **When** it is looked up, **Then** `Record.DoesNotExist` is raised, for a publisher's URI as for one of this site's.
 4. **Given** a vocabulary, **When** it is looked up with `ConceptScheme.objects.get(uri=...)`, **Then** it is returned.
 
-### US-3 — A developer creates a row without a URI and it is given one, once
+### US-3 — A developer creates a row without a URI and it is given one, once — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -37,7 +43,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 5. **Given** a project that sets no `CONTROLLED_VOCABULARIES_BASE_URI`, **When** a row is created without a URI, **Then** its URI is composed from `http://localhost:8000/vocabularies`, and a trailing slash on a configured base address is ignored.
 6. **Given** two vocabularies, or two records, holding the same URI, **When** the second is saved, **Then** the database refuses it.
 
-### US-4 — A developer relies on a slug made once and never moved
+### US-4 — A developer relies on a slug made once and never moved — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -50,7 +58,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 7. **Given** a saved record or vocabulary, **When** its name changes and it is saved, **Then** its slug is unchanged.
 8. **Given** two records of one vocabulary with the same slug, or two vocabularies with the same slug, **When** the second is written around the model's own slug-making, **Then** the database refuses it.
 
-### US-5 — A developer supplies a slug
+### US-5 — A developer supplies a slug — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -58,7 +68,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 2. **Given** a record with a supplied slug, **When** its name changes and it is saved, **Then** the slug is unchanged.
 3. **Given** a supplied slug that another record of the same vocabulary holds, **When** the record is cleaned with `full_clean()`, **Then** it is refused, because a slug is unique within its vocabulary.
 
-### US-6 — A developer imports a vocabulary and its addresses never move
+### US-6 — A developer imports a vocabulary and its addresses never move — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -68,7 +80,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 4. **Given** two records in one vocabulary whose identifiers end in the same segment, **When** the file is imported, **Then** both are imported with distinct slugs, the suffix given in the order of their identifiers, and both keep them when the same file is imported again.
 5. **Given** a record another vocabulary holds, **When** a file places it in the vocabulary being imported with `skos:inScheme` or `skos:topConceptOf`, **Then** it moves into that vocabulary and takes a slug unused there; **When** the file does not place it there, **Then** it is left where it is.
 
-### US-7 — A developer relies on an import refusing an identifier that cannot be held
+### US-7 — A developer relies on an import refusing an identifier that cannot be held — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -77,7 +91,9 @@ Every vocabulary, concept and collection has one identifier, its `uri`, and one 
 3. **Given** a file holding an identifier longer than the 500 characters the `uri` column holds, **When** it is imported, **Then** the whole run is refused and nothing is written.
 4. **Given** a refused re-import, **When** the database is read, **Then** what an earlier import stored is unchanged.
 
-### US-8 — A user reads a vocabulary, concept or collection at an address this site makes from its slugs
+### US-8 — A user reads a vocabulary, concept or collection at an address this site makes from its slugs — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 A person browsing the site reaches an imported concept on this site even though its URI points at its publisher's.
 
@@ -89,7 +105,9 @@ A person browsing the site reaches an imported concept on this site even though 
 4. **Given** a concept or collection slugged in a non-Latin script, **When** its page is opened, **Then** it is served.
 5. **Given** two vocabularies each holding a concept with the slug `granite`, **When** each address is opened, **Then** each serves the concept of the vocabulary its address names.
 
-### US-9 — A user reads a link to a record held on this site as a short form
+### US-9 — A user reads a link to a record held on this site as a short form — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

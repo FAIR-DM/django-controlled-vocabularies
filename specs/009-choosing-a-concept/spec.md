@@ -6,7 +6,9 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 
 ## User stories
 
-### US-1 — A developer gets the search control on every form and admin page that carries a concept field, declaring nothing
+### US-1 — A developer gets the search control on every form and admin page that carries a concept field, declaring nothing — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -15,7 +17,9 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 3. **Given** the model registered in the admin with a `ModelAdmin` that says nothing about the field, **When** its add page, or a saved row's change page, is requested, **Then** the field renders as the same control, and the page does not grow with the vocabulary.
 4. **Given** a form or an admin page submitted with a concept of the field's vocabulary chosen, **When** it is saved, **Then** the row holds that concept; a concept the field does not admit is refused, and a concept the row holds still cannot be deleted, as FS-006 describes.
 
-### US-2 — A developer wires the control into a project once, and `manage.py check` names a step left out
+### US-2 — A developer wires the control into a project once, and `manage.py check` names a step left out — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -27,7 +31,9 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 6. **Given** a project that has not included the route and has ignored the warning, **When** a form carrying either field is rendered, **Then** it raises `ImproperlyConfigured` naming the `include()` and the `INSTALLED_APPS` entry, not the underlying `NoReverseMatch`.
 7. **Given** a request that has not passed through the middleware, **When** a form carrying either field is rendered, **Then** the page carries no working control and nothing raises, which is why W004 exists.
 
-### US-3 — A person filling in a form chooses a concept by typing a few letters
+### US-3 — A person filling in a form chooses a concept by typing a few letters — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -38,7 +44,9 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 5. **Given** a several-concept field, **When** the person chooses several concepts and saves, **Then** the row holds every one of them.
 6. **Given** a required field left empty, **When** the form is submitted, **Then** the form refuses it with its own required error, because the control's select carries no `required` attribute for the browser to stop the form on with nothing on screen (#275).
 
-### US-4 — A person filling in a form finds a concept by any of its names and sees it under one
+### US-4 — A person filling in a form finds a concept by any of its names and sees it under one — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -51,11 +59,15 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 
 ### US-5 — A person filling in a form tells apart two concepts of the same name from different vocabularies
 
+Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/291
+
 **Acceptance scenarios**
 
 1. **Given** a field naming several vocabularies, or none, and two concepts with the same name in different vocabularies, **When** both are offered, **Then** each result shows the name of its vocabulary beside its own name.
 
-### US-6 — A person filling in a form pages through a large vocabulary's matches
+### US-6 — A person filling in a form pages through a large vocabulary's matches — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -66,7 +78,9 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 5. **Given** a field naming no vocabulary in a database holding several, **When** a search runs, **Then** it is bounded the same way.
 6. **Given** a full page of concepts, **When** it is answered, **Then** it costs the same number of queries as a page holding one.
 
-### US-7 — A person editing a record sees the concepts it already holds
+### US-7 — A person editing a record sees the concepts it already holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -76,7 +90,9 @@ A vocabulary of tens of thousands of concepts cannot be offered as a dropdown li
 4. **Given** a row holding three concepts, **When** one is removed and the form saved, **Then** exactly that one is removed.
 5. **Given** a row holding a concept of a vocabulary its field no longer names, **When** the form is rendered, **Then** the concept is still shown, and the field's own validation decides what happens when the form is submitted.
 
-### US-8 — A developer relies on the search to offer only what the field admits
+### US-8 — A developer relies on the search to offer only what the field admits — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 The field's restriction is FS-006's and FS-008's. This story is the search honouring it.
 
@@ -93,7 +109,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 9. **Given** an anonymous request, **When** it reaches the endpoint, **Then** it is answered.
 10. **Given** a rendered field, **When** its markup is read, **Then** it carries the reference `field=<app_label>.<model>.<field_name>` the control sends, which names a declaration and carries no restriction.
 
-### US-9 — A person entering a record in the admin chooses a concept and can never create, change, delete or view one there
+### US-9 — A person entering a record in the admin chooses a concept and can never create, change, delete or view one there — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -102,7 +120,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 3. **Given** `Record` not registered, **When** either page is rendered, **Then** the result is the same.
 4. **Given** the field listed in `readonly_fields`, or a person who may view the page but not change it, **When** the page is rendered, **Then** no control renders; a single concept is Django's own link to its change page while `Record` is registered, and several concepts are plain text.
 
-### US-10 — A person adding inline rows in the admin gets a working control in each, including rows added on the page
+### US-10 — A person adding inline rows in the admin gets a working control in each, including rows added on the page — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -113,7 +133,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 5. **Given** an inline with no saved rows, **When** the first row is added on the page, **Then** it behaves as in scenario 4.
 6. **Given** a new row with a concept chosen in it, **When** the parent is saved, **Then** the row is created holding that concept.
 
-### US-11 — A developer's own choice for the field in a `ModelAdmin` wins, and nothing is reported
+### US-11 — A developer's own choice for the field in a `ModelAdmin` wins, and nothing is reported — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -123,7 +145,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 4. **Given** any of the three, **When** the form is submitted with a concept the field admits, **Then** the row saves; with one it does not admit, it is refused.
 5. **Given** any of the three, **When** the admin site's checks run, **Then** they report nothing.
 
-### US-12 — A developer's project without the Django admin is unaffected, and a custom admin site gets the control
+### US-12 — A developer's project without the Django admin is unaffected, and a custom admin site gets the control — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -133,7 +157,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 4. **Given** a consuming model registered on a custom `AdminSite`, **When** its add page is rendered and submitted, **Then** the control renders with no related-object link, a concept the field admits saves and one it does not admit is refused.
 5. **Given** the same model registered on the default site and a custom one, **When** each renders it, **Then** both render the control.
 
-### US-13 — A developer gives one concept field a search box per vocabulary
+### US-13 — A developer gives one concept field a search box per vocabulary — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -152,7 +178,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 13. **Given** a form drawn and submitted with no change, **When** it is asked whether the field changed, **Then** it says no; given a concept added, it says yes.
 14. **Given** a disabled field, **When** the form is drawn and saved, **Then** it draws the row's concepts and keeps them.
 
-### US-14 — A developer sets up one box by declaring its field
+### US-14 — A developer sets up one box by declaring its field — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -165,7 +193,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 7. **Given** a declared field whose widget is a `ConceptWidget`, a `MultiConceptWidget` or a subclass of one, **When** its box is drawn, **Then** it uses that widget, narrowed to its vocabulary; any other widget is left as declared.
 8. **Given** a declared field for a vocabulary the field does not list, **When** the field is built, **Then** it is refused with `ValueError`; given a declared field that is not a concept field, with `TypeError`.
 
-### US-15 — A person filling in a form sees each box's errors under that box
+### US-15 — A person filling in a form sees each box's errors under that box — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -177,7 +207,9 @@ The field's restriction is FS-006's and FS-008's. This story is the search honou
 6. **Given** a form refused for one box, **When** it is drawn again, **Then** every other box still holds what the person chose.
 7. **Given** a concept the box's own field refuses, **When** the form is submitted, **Then** that error is drawn with the box too, while an error about the whole field stays with the field.
 
-### US-16 — A developer running PostgreSQL gets concept search read from an index
+### US-16 — A developer running PostgreSQL gets concept search read from an index — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

@@ -6,7 +6,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 
 ## User stories
 
-### US-1 — A developer holds a vocabulary as one row
+### US-1 — A developer holds a vocabulary as one row — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -16,7 +18,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 4. **Given** a vocabulary holding records, **When** the vocabulary is deleted, **Then** its records are deleted with it.
 5. **Given** a vocabulary, **When** it is shown as text, **Then** it reads as its name, and as its URI when it has no name.
 
-### US-2 — A developer holds the concepts and collections of a vocabulary
+### US-2 — A developer holds the concepts and collections of a vocabulary — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -26,7 +30,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 4. **Given** a record nothing references, **When** it is deleted, **Then** it is gone from its vocabulary's records.
 5. **Given** a record, **When** it is shown as text, **Then** it reads as its name, and as its URI when it has no name.
 
-### US-3 — A developer stores every statement in a document, and a malformed one is refused
+### US-3 — A developer stores every statement in a document, and a malformed one is refused — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -36,7 +42,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 4. **Given** a row whose document is malformed, **When** the row is cleaned with `full_clean()`, **Then** the error is reported on `data`.
 5. **Given** a document holding two preferred labels in one language, or a broader link to a concept held nowhere on the site, **When** it is saved, **Then** it is stored as given.
 
-### US-4 — A developer reads a row's name in any language
+### US-4 — A developer reads a row's name in any language — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -46,7 +54,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 4. **Given** a concept with preferred labels in English and German, **When** `display_label()` is called while German is active, **Then** it returns the German label, and while a language it has no label in is active, its `pref_label`.
 5. **Given** any language tag a publisher used, **When** a label in it is stored, **Then** it is kept and read back, whether or not the site's `LANGUAGES` setting lists it.
 
-### US-5 — A developer reads alternative and hidden labels, definitions and notes per language
+### US-5 — A developer reads alternative and hidden labels, definitions and notes per language — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -55,7 +65,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 3. **Given** a concept whose document holds a definition, a scope note, an example, an editorial note, a history note, a change note and a general note in two languages, **When** each predicate is read with `values()`, **Then** each returns its own entries, each tagged with its language.
 4. **Given** a predicate a row's document does not hold, **When** it is read with `values()`, **Then** the result is empty.
 
-### US-6 — A developer reads a row's links and single values
+### US-6 — A developer reads a row's links and single values — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -64,7 +76,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 3. **Given** a notation `GR-01`, a publisher given as a link and a version given as the number 3, **When** `first_value()` is read for each, **Then** it returns `"GR-01"`, the publisher's URI and `"3"`, and an empty string for a predicate the row does not hold.
 4. **Given** a vocabulary whose document holds a definition in English and German, **When** `definition()` is read while German is active, **Then** it returns the German one; while a language it has none in is active, the one in the vocabulary's default language; and `dcterms:description` when it states no `skos:definition`.
 
-### US-7 — A developer gives each vocabulary a default language
+### US-7 — A developer gives each vocabulary a default language — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -75,7 +89,9 @@ A vocabulary is stored as one `ConceptScheme` row, and each concept or collectio
 5. **Given** a vocabulary with no default language, **When** it is cleaned with `full_clean()`, **Then** it is refused, because the default language is required.
 6. **Given** a vocabulary whose default language is changed after it holds records, **When** each record is next saved, **Then** its `pref_label` follows the new default language.
 
-### US-8 — A developer sorts and searches on columns copied from the document
+### US-8 — A developer sorts and searches on columns copied from the document — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

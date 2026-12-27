@@ -6,7 +6,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 
 ## User stories
 
-### US-1 — A developer attaches one concept to a model with one declaration
+### US-1 — A developer attaches one concept to a model with one declaration — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -15,7 +17,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 3. **Given** a declaration passing `null`, `blank` and `related_name`, **When** the model is used, **Then** each behaves as on any other foreign key, and the column carries its foreign-key index.
 4. **Given** a field declared optional with no concept assigned, **When** the row is validated and saved, **Then** it saves without error.
 
-### US-2 — A developer attaches several concepts to a model with one declaration
+### US-2 — A developer attaches several concepts to a model with one declaration — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -26,7 +30,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 5. **Given** a declaration passing `related_name`, **When** the concept's side is read, **Then** the reverse accessor returns the rows holding it.
 6. **Given** a model declaring a `ConceptField` and a `MultiConceptField`, or two `MultiConceptField`s, **When** it is used, **Then** each field has its own membership table and reverse accessor, and Django reports no clash.
 
-### US-3 — A developer names the vocabularies a field draws on: one, several or none
+### US-3 — A developer names the vocabularies a field draws on: one, several or none — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -38,7 +44,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 6. **Given** a field naming a vocabulary with a source, **When** its migration is made, **Then** the migration records the URI and not the source, and the field rebuilt from what it records is equivalent.
 7. **Given** any declaration, **When** the module declaring it is imported, **Then** no database query is made.
 
-### US-4 — A developer's field admits only concepts of the vocabularies it names
+### US-4 — A developer's field admits only concepts of the vocabularies it names — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -52,7 +60,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 8. **Given** a field naming no vocabulary, **When** a URI no concept holds is assigned, **Then** it is refused without naming an empty vocabulary.
 9. **Given** a vocabulary loaded after the project started, **When** a form is next built, **Then** its concepts are offered, with no restart.
 
-### US-5 — A developer cannot delete a concept a row holds
+### US-5 — A developer cannot delete a concept a row holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -63,7 +73,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 5. **Given** a concept removed from every row's set, **When** it is deleted, **Then** the deletion succeeds.
 6. **Given** a field naming no vocabulary, **When** a concept it holds is deleted, **Then** the deletion is refused, because the protection does not depend on the restriction.
 
-### US-6 — A developer reads back the names and URIs of a row's concepts
+### US-6 — A developer reads back the names and URIs of a row's concepts — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -73,7 +85,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 4. **Given** a row holding nothing, including a `MultiConceptField` row not yet saved, **When** either accessor is read, **Then** a single field returns `None` and a several-concept field an empty list, with no error.
 5. **Given** a model that already defines a method of an accessor's name, **When** the field is declared, **Then** the model's own method is kept.
 
-### US-7 — A developer reads a concept's URI straight from the row's column
+### US-7 — A developer reads a concept's URI straight from the row's column — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -83,7 +97,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 4. **Given** a URI no concept holds, **When** a row is written with it, **Then** the database refuses it, as for any foreign key.
 5. **Given** a `MultiConceptField`, **When** its membership table is read, **Then** its concept column holds the concept's URI too.
 
-### US-8 — A developer requires a several-concept field to hold at least one concept
+### US-8 — A developer requires a several-concept field to hold at least one concept — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -94,7 +110,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 5. **Given** a row not yet saved, **When** it is cleaned, **Then** the required-set rule is not applied, because its memberships cannot exist yet.
 6. **Given** a model inheriting from one that declares a required field, **When** a row is cleaned, **Then** each empty field is reported once.
 
-### US-9 — A developer migrates and starts before any vocabulary is loaded, and the check names what is missing
+### US-9 — A developer migrates and starts before any vocabulary is loaded, and the check names what is missing — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -106,7 +124,9 @@ A developer attaches concepts to a model of their own with one field: `ConceptFi
 6. **Given** a database whose tables do not exist yet, or no database configured at all, **When** `check` runs, **Then** the check reports nothing rather than failing.
 7. **Given** the same project with the vocabulary not loaded, **When** a form is built from the model, **Then** it offers no choices and does not raise.
 
-### US-10 — A developer who passes an option the field sets itself is told so
+### US-10 — A developer who passes an option the field sets itself is told so — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

@@ -6,7 +6,9 @@ A site running this package can offer the people who visit it a way in to the vo
 
 ## User stories
 
-### US-1 — A developer adds the browsing pages to a site
+### US-1 — A developer adds the browsing pages to a site — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -18,13 +20,17 @@ A site running this package can offer the people who visit it a way in to the vo
 6. **Given** the routes mounted at the path of `CONTROLLED_VOCABULARIES_BASE_URI`, or not mounted at all, **When** `manage.py check` runs, **Then** it reports nothing for W001.
 7. **Given** the routes mounted at the path of `CONTROLLED_VOCABULARIES_BASE_URI`, **When** a vocabulary created on this site is listed, **Then** its identifier and the address of its page on this site are the same path.
 
-### US-2 — A developer presents the list of vocabularies in a layout of their own
+### US-2 — A developer presents the list of vocabularies in a layout of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
 1. **Given** a subclass of `VocabularyListView` that sets only its own `list_item_template`, routed at a path of the project's, **When** the page is requested, **Then** each vocabulary is drawn with that template, and the order, the counts, the search, the sort and the facets are the ones the package's own page has.
 
-### US-3 — A person sees every vocabulary the site holds
+### US-3 — A person sees every vocabulary the site holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -39,7 +45,9 @@ A site running this package can offer the people who visit it a way in to the vo
 9. **Given** a site holding no vocabularies, **When** the list is requested, **Then** the page loads and says the site holds no vocabularies.
 10. **Given** a person who is not signed in, **When** the list is requested, **Then** it is served.
 
-### US-4 — A person narrows the list by searching
+### US-4 — A person narrows the list by searching — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -54,7 +62,9 @@ A site running this package can offer the people who visit it a way in to the vo
 9. **Given** more vocabularies than fit on one page, **When** the link to the second page of a search is followed, **Then** the search is still applied, and a search covers every vocabulary the site holds, not only the page being viewed.
 10. **Given** a search matching nothing, **When** the results are shown, **Then** the page says nothing matched, repeats the term as text outside the search box, escaped, and offers a link back to the whole list; an empty site with no search offers no such link.
 
-### US-5 — A person narrows the list by publisher, licence or language
+### US-5 — A person narrows the list by publisher, licence or language — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -66,7 +76,9 @@ A site running this package can offer the people who visit it a way in to the vo
 6. **Given** a facet on which fewer than two of the site's vocabularies differ, **When** the page is read, **Then** that facet is not offered.
 7. **Given** a facet applied, **When** the page is read, **Then** the applied choice is named without its count.
 
-### US-6 — A person orders the list by name, size or last update
+### US-6 — A person orders the list by name, size or last update — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

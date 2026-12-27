@@ -6,7 +6,9 @@ A vocabulary or record held by the package can be read back as RDF: the statemen
 
 ## User stories
 
-### US-1 — A developer reads a vocabulary or record as an RDF graph
+### US-1 — A developer reads a vocabulary or record as an RDF graph — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -23,7 +25,9 @@ A vocabulary or record held by the package can be read back as RDF: the statemen
 11. **Given** a document in the stored shape that is not saved, **When** `document_graph(uri, document, rdf_class)` is called, **Then** it returns the same graph a saved row would.
 12. **Given** every row an import of a published file stored, **When** each graph is built, **Then** it is the part of the file's graph that row's subject states.
 
-### US-2 — A developer writes a graph in any format the installed rdflib offers
+### US-2 — A developer writes a graph in any format the installed rdflib offers — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -33,7 +37,9 @@ A vocabulary or record held by the package can be read back as RDF: the statemen
 4. **Given** a graph, **When** `serialize()` writes it in any offered format, **Then** the result is bytes that read back to the same statements, and a format that names graphs holds them in its default graph.
 5. **Given** a graph holding a term the format cannot express, such as a property ending in `/` written as RDF/XML, **When** `serialize()` is called, **Then** it raises `ValueError`.
 
-### US-3 — A program fetches a vocabulary's or record's RDF from its address
+### US-3 — A program fetches a vocabulary's or record's RDF from its address — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -53,14 +59,18 @@ A vocabulary or record held by the package can be read back as RDF: the statemen
 14. **Given** a page a project has put behind a login requirement, **When** a client asks it for RDF, **Then** it is answered as a browser would be, by the requirement.
 15. **Given** every vocabulary and record of the demonstration data, **When** each is fetched in every negotiable format, **Then** each response reads back to the row's own statements.
 
-### US-4 — A program finds a page's RDF alternatives in its head
+### US-4 — A program finds a page's RDF alternatives in its head — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
 1. **Given** a vocabulary's, concept's or collection's page, **When** software reads its head, **Then** it finds `<link rel="alternate">` elements for Turtle, RDF/XML, JSON-LD and N-Triples, in that order, each with its media type, and whatever the base template puts in the head is kept.
 2. **Given** each alternate link, **When** its address is requested, **Then** it returns the media type it names.
 
-### US-5 — A user downloads a vocabulary or record as an RDF file
+### US-5 — A user downloads a vocabulary or record as an RDF file — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -72,7 +82,9 @@ A vocabulary or record held by the package can be read back as RDF: the statemen
 6. **Given** a vocabulary's, concept's or collection's page, **When** a user opens its side panel, **Then** it lists every offered serialization under "Alternate representations", by the name readers know it by, and choosing one downloads the subject's statements as an attachment in that format.
 7. **Given** a `HEAD` request with `?format=`, **When** it is answered, **Then** it carries the download headers and no body.
 
-### US-6 — A developer serves RDF from a view of their own
+### US-6 — A developer serves RDF from a view of their own — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

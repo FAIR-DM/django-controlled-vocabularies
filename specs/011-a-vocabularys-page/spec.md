@@ -6,7 +6,9 @@ Every vocabulary the site holds has a page of its own, at `<mount>/<vocabulary-s
 
 ## User stories
 
-### US-1 — A person opens a vocabulary's page and knows what it is
+### US-1 — A person opens a vocabulary's page and knows what it is — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -18,7 +20,9 @@ Every vocabulary the site holds has a page of its own, at `<mount>/<vocabulary-s
 6. **Given** a vocabulary, **When** its page is read, **Then** the number of concepts it holds is shown beside the list.
 7. **Given** an address naming no vocabulary the site holds, **When** it is requested, **Then** the response is "not found".
 
-### US-2 — A person reads every concept the vocabulary holds
+### US-2 — A person reads every concept the vocabulary holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -35,7 +39,9 @@ Every vocabulary the site holds has a page of its own, at `<mount>/<vocabulary-s
 11. **Given** a vocabulary holding no concepts, **When** its page is opened, **Then** it says the vocabulary holds no concepts, and the title, lead and side panel are still shown.
 12. **Given** a vocabulary whose concepts form a hierarchy, stated with `skos:broader`, with `skos:narrower` or with both, **When** its page is read, **Then** the concepts with no broader concept are named beside the list, in the reading language, each linking to its page; a concept whose broader concept is held in another vocabulary is not among them, and a vocabulary with no hierarchy names none.
 
-### US-3 — A person orders the concepts by label
+### US-3 — A person orders the concepts by label — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -44,7 +50,9 @@ Every vocabulary the site holds has a page of its own, at `<mount>/<vocabulary-s
 3. **Given** an ordering the page does not offer, **When** it is requested in the address, **Then** it is ignored and the list comes in its default order.
 4. **Given** a search and a chosen order, **When** both are in the address, **Then** both apply, and the search box and the sort control submit to the same form.
 
-### US-4 — A person finds a concept inside the vocabulary by any name it goes by
+### US-4 — A person finds a concept inside the vocabulary by any name it goes by — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -63,11 +71,15 @@ Every vocabulary the site holds has a page of its own, at `<mount>/<vocabulary-s
 
 ### US-5 — A person whose search inside a vocabulary matched nothing sees the term repeated
 
+Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/292
+
 **Acceptance scenarios**
 
 1. **Given** a search on a vocabulary's page that matches nothing, **When** the results are shown, **Then** the term is repeated as text outside the search box, escaped, as on the list of vocabularies.
 
-### US-6 — A person sees the collections the publisher made
+### US-6 — A person sees the collections the publisher made — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

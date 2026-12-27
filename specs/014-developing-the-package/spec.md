@@ -6,7 +6,9 @@ The repository carries what a contributor needs to see the package working and t
 
 ## User stories
 
-### US-1 — A contributor runs the demonstration project from a fresh clone
+### US-1 — A contributor runs the demonstration project from a fresh clone — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -17,7 +19,9 @@ The repository carries what a contributor needs to see the package working and t
 5. **Given** the demo, **When** its settings are read, **Then** they mark it as a demonstration and not a deployment: `DEBUG` is on, the database is a local SQLite file, and the secret key is a throwaway value; and the tutorial says plainly that it is not a production configuration.
 6. **Given** the `ui` extra not installed, **When** a management command runs with the demo's settings, **Then** it stops with a message naming the extra to install, rather than a traceback.
 
-### US-2 — A contributor resets the demonstration's content with one command
+### US-2 — A contributor resets the demonstration's content with one command — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -28,14 +32,18 @@ The repository carries what a contributor needs to see the package working and t
 5. **Given** a seeded demo, **When** its accounts are used, **Then** `regular.user`, `staff.user` and `super.user` sign in with the password `password`; the regular user holds no permission, the staff user may sign in to the admin without being a superuser, the super user is one, and a second run resets an account that was changed.
 6. **Given** a seeded demo, **When** its datasets are read, **Then** the seeded datasets exist, one of them holding a concept from a vocabulary the dataset form does not list.
 
-### US-3 — A contributor adds a vocabulary through the demonstration's admin and sees it listed
+### US-3 — A contributor adds a vocabulary through the demonstration's admin and sees it listed — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
 1. **Given** a signed-in superuser, **When** a vocabulary is added at the demo's admin with a default language and a document naming it, **Then** it is stored and appears on the list of vocabularies.
 2. **Given** the demo, **When** its admin is opened, **Then** vocabularies and records are registered there by `demo/admin.py`, the demo's own module, as any project installing the package would register them; the package itself registers nothing (FS-009).
 
-### US-4 — A contributor tries the concept fields on the demonstration's dataset pages
+### US-4 — A contributor tries the concept fields on the demonstration's dataset pages — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -43,7 +51,9 @@ The repository carries what a contributor needs to see the package working and t
 2. **Given** a dataset holding a concept from a vocabulary its form does not list, **When** its edit page is saved, **Then** that concept is kept (FS-009).
 3. **Given** the methods page, **When** it is requested, **Then** it shows the warning `controlled_vocabularies.W006`, which the page's deliberately mistaken form provokes; the form is built when the page asks for it, so the demo's own system checks stay silent.
 
-### US-5 — A contributor relies on an unattended walk of the demonstration on every proposed change
+### US-5 — A contributor relies on an unattended walk of the demonstration on every proposed change — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -52,7 +62,9 @@ The repository carries what a contributor needs to see the package working and t
 3. **Given** a check that fails, **When** the walk ends, **Then** it prints the address, the status and a bounded excerpt of the page, and exits 1; a walk that passes prints what it walked and exits 0.
 4. **Given** the tutorial and the workflow, **When** the tests run, **Then** they fail if the tutorial stops documenting any of the four commands, documents one without `uv run`, or the workflow stops running `migrate`, `seed_demo` or `runserver`.
 
-### US-6 — A contributor builds test vocabularies, concepts, links and collections from factories
+### US-6 — A contributor builds test vocabularies, concepts, links and collections from factories — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -65,7 +77,9 @@ The repository carries what a contributor needs to see the package working and t
 7. **Given** `collection_with_members()`, **When** a test calls it, with `ordered=True` or not, **Then** it receives a saved collection whose members are new concepts in its own vocabulary, an ordered one reading them back in the order given; `name=` names it.
 8. **Given** `LinkFactory()`, **When** a test calls it twice, **Then** it receives two saved links, each from its own new record, with targets that do not repeat.
 
-### US-7 — A contributor imports fixture vocabularies, and serves them over HTTP, in a test
+### US-7 — A contributor imports fixture vocabularies, and serves them over HTTP, in a test — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -73,7 +87,9 @@ The repository carries what a contributor needs to see the package working and t
 2. **Given** the `http_stub` fixture, **When** a test sets a path's status, body, content type and headers, **Then** a server on a free local port answers that path with them, answers `404` for any other, and records the headers of every request it answered.
 3. **Given** the `hanging_socket` fixture, **When** a test fetches its address, **Then** the connection is accepted and never answered, so a timeout is tested without a real wait.
 
-### US-8 — A contributor tests a feature against the shared test project
+### US-8 — A contributor tests a feature against the shared test project — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -82,7 +98,9 @@ The repository carries what a contributor needs to see the package working and t
 3. **Given** a behaviour that must hold without the browsing app, or before a database is configured, **When** a test boots `tests.settings_core` or `tests.settings_no_database` in a fresh interpreter, **Then** it gets that project.
 4. **Given** an admin declaration under test, **When** a test needs it, **Then** it is declared on a site of its own in `tests/test_admin.py`, and `tests/testapp/admin.py` holds only bare registrations.
 
-### US-9 — A contributor finds a string left untranslated with the sweep
+### US-9 — A contributor finds a string left untranslated with the sweep — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

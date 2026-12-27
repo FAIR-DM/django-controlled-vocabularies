@@ -6,7 +6,9 @@ A collection is a named grouping of concepts inside one vocabulary, capturing ho
 
 ## User stories
 
-### US-1 — A developer reads a collection's members
+### US-1 — A developer reads a collection's members — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -16,7 +18,9 @@ A collection is a named grouping of concepts inside one vocabulary, capturing ho
 4. **Given** "Granite" listed by two collections, **When** it is removed from one collection's document and that collection is saved, **Then** the other still returns it.
 5. **Given** a collection with members, **When** one member is removed from its document and it is saved, **Then** `member_uris()` no longer returns it and returns the others unchanged.
 
-### US-2 — A developer reads an ordered collection's members in their sequence
+### US-2 — A developer reads an ordered collection's members in their sequence — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -26,14 +30,18 @@ A collection is a named grouping of concepts inside one vocabulary, capturing ho
 4. **Given** an ordered collection that lists a member both in `skos:memberList` and under `skos:member`, **When** `member_uris()` is read, **Then** the member is returned once, in its place in the sequence.
 5. **Given** an ordered collection that lists a member only under `skos:member`, **When** `member_uris()` is read, **Then** it is returned after the members of the sequence.
 
-### US-3 — A developer finds the collections that hold a concept
+### US-3 — A developer finds the collections that hold a concept — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
 1. **Given** "Granite" listed by a collection under `skos:member` and by an ordered collection in `skos:memberList`, **When** the vocabulary's collections are narrowed with `linking_to(granite.uri, "skos:member", "skos:memberList")`, **Then** both collections are returned, and no collection that does not list it.
 2. **Given** a collection that mentions "Granite"'s URI only in a literal, **When** the same query is made, **Then** that collection is not returned.
 
-### US-4 — A developer's collection asserts no relation and keeps its members as listed
+### US-4 — A developer's collection asserts no relation and keeps its members as listed — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

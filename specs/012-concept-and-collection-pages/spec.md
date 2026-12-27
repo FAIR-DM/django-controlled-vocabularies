@@ -6,7 +6,9 @@ Every concept and every collection the site holds has a page of its own, at the 
 
 ## User stories
 
-### US-1 — A person opens a concept's page and reads what it records
+### US-1 — A person opens a concept's page and reads what it records — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -20,7 +22,9 @@ Every concept and every collection the site holds has a page of its own, at the 
 8. **Given** a concept's page, **When** its breadcrumb trail is read, **Then** it leads to the site's home, then to the vocabulary's page, then names the concept.
 9. **Given** an address in a real vocabulary naming no concept, or one whose vocabulary segment names no vocabulary, **When** it is opened, **Then** the response is "not found", and the two are not told apart.
 
-### US-2 — A person reads a record's page in the language the site is read in
+### US-2 — A person reads a record's page in the language the site is read in — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -29,7 +33,9 @@ Every concept and every collection the site holds has a page of its own, at the 
 3. **Given** a vocabulary whose default language is one language and a concept whose labels exist only in another, **When** its page is read in a third, **Then** no row is blank: a property with nothing to show in either language has no row.
 4. **Given** a property that is not a label, definition, note, title or description, such as a notation without a language, **When** the page is read in any language, **Then** every value of it is shown.
 
-### US-3 — A person opens a collection's page and sees what it holds
+### US-3 — A person opens a collection's page and sees what it holds — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -39,7 +45,9 @@ Every concept and every collection the site holds has a page of its own, at the 
 4. **Given** a collection, **When** its page is read, **Then** its identifier leads the page, its breadcrumb trail leads home and to its vocabulary, and each member's full identifier is disclosed as on a concept's page.
 5. **Given** an address in a real vocabulary naming no collection, or one whose vocabulary segment names no vocabulary, **When** it is opened, **Then** the response is "not found".
 
-### US-4 — A person follows a record to the records around it
+### US-4 — A person follows a record to the records around it — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 The short form a link to a record held here is written as, `<vocabulary-slug>:<record-slug>`, is FS-002 (US-9). The concepts that point at a concept, shown from the other end, are FS-003 (US-5).
 
@@ -56,7 +64,9 @@ The short form a link to a record held here is written as, `<vocabulary-slug>:<r
 9. **Given** any record's page, **When** its `skos:inScheme` row is read, **Then** it names the vocabulary by its name and leads to the vocabulary's page, whether or not the record's document states the vocabulary.
 10. **Given** a concept in the middle of a chain five levels deep, **When** its page is read, **Then** it names only its immediate broader and narrower concepts, never a path to the top.
 
-### US-5 — A person reaches the full identifier behind a short form, whatever they read with
+### US-5 — A person reaches the full identifier behind a short form, whatever they read with — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -66,7 +76,9 @@ The short form a link to a record held here is written as, `<vocabulary-slug>:<r
 4. **Given** any row, **When** its term is hovered or read by a screen reader, **Then** the URI the term abbreviates is disclosed, beside the term for a screen reader rather than as a title.
 5. **Given** a page showing several links, **When** it is read, **Then** each link's disclosed identifier is its own: no two share an element.
 
-### US-6 — A person sees which collections a concept belongs to
+### US-6 — A person sees which collections a concept belongs to — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 

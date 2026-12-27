@@ -6,7 +6,9 @@ A vocabulary arrives in this package by import. A developer points `import_skos(
 
 ## User stories
 
-### US-1 — A developer imports a published SKOS file from Python
+### US-1 — A developer imports a published SKOS file from Python — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 A developer has a vocabulary published as a file and wants it in the database without retyping it.
 
@@ -26,7 +28,9 @@ A developer has a vocabulary published as a file and wants it in the database wi
 12. **Given** any completed run, **When** its report is read, **Then** the URIs created, the URIs updated, the URIs present here but absent from the source and the URIs held by another vocabulary are each a list the caller reads, and a refused run's findings are a list of reasons and subjects, never a message to parse.
 13. **Given** a file declaring a vocabulary and no concepts or collections, **When** it is imported, **Then** the run succeeds with the vocabulary and no records, and the report says what was created.
 
-### US-2 — A developer imports the same file again and the vocabulary is brought up to date
+### US-2 — A developer imports the same file again and the vocabulary is brought up to date — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 By the time an import is run again, other data may already point at these concepts, so the vocabulary is updated in place, never deleted and created again.
 
@@ -42,7 +46,9 @@ By the time an import is run again, other data may already point at these concep
 8. **Given** a vocabulary imported into a site configured for one language, **When** the site is configured for more languages and the same file is imported again, **Then** nothing stored changes: every value, URI, slug and database key is as it was.
 9. **Given** a vocabulary imported once, **When** the publisher renames a concept, or the vocabulary's own name arrives in a different language, and the file is imported again, **Then** the slug and address of the vocabulary and of every record in it are unchanged (how a slug is made: FS-002).
 
-### US-3 — A developer imports every statement a vocabulary publishes, in every language
+### US-3 — A developer imports every statement a vocabulary publishes, in every language — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 A published concept carries labels in several languages, notes, a notation, mappings and sometimes statements outside SKOS. All of it is kept.
 
@@ -58,7 +64,9 @@ A published concept carries labels in several languages, notes, a notation, mapp
 8. **Given** a subject with no type that names the vocabulary with `skos:inScheme` or `skos:topConceptOf`, or that the vocabulary names with `skos:hasTopConcept`, **When** the file is imported, **Then** it becomes a concept. **Given** a subject that is neither typed as a concept or collection nor placed in the vocabulary, **Then** it is not a record and its statements are not kept. **Given** a subject typed as several of `skos:Concept`, `skos:Collection` and `skos:OrderedCollection`, **Then** it becomes a record of the last of those it matches.
 9. **Given** a concept with no preferred label in the vocabulary's default language, **When** it is imported, **Then** it is still created (which name it shows: FS-001).
 
-### US-4 — A developer gets a new vocabulary whose default language comes from what it publishes
+### US-4 — A developer gets a new vocabulary whose default language comes from what it publishes — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -66,7 +74,9 @@ A published concept carries labels in several languages, notes, a notation, mapp
 2. **Given** a vocabulary whose labels carry no language tag, **When** it is imported, **Then** its default language is the site's `LANGUAGE_CODE`.
 3. **Given** a vocabulary already held with the default language `en`, **When** a file mostly in `fr` is imported into it, or it is passed as `scheme=`, **Then** its default language is still `en`.
 
-### US-5 — A developer imports the links between concepts as they were stated
+### US-5 — A developer imports the links between concepts as they were stated — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -77,7 +87,9 @@ A published concept carries labels in several languages, notes, a notation, mapp
 5. **Given** a re-import of a file from which a link has been removed, **When** it runs, **Then** the link is gone and both concepts remain.
 6. **Given** a file stating that a concept is broader than itself, or a cycle of broader links, **When** it is imported, **Then** each link is stored as published.
 
-### US-6 — A developer imports collections, ordered ones in order
+### US-6 — A developer imports collections, ordered ones in order — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -88,7 +100,9 @@ A published concept carries labels in several languages, notes, a notation, mapp
 5. **Given** a re-import in which a collection has gained one member and lost another, **When** it runs, **Then** its membership matches the file and it keeps its URI.
 6. **Given** a collection identified only by a blank node, **When** the file is imported, **Then** the run is refused and names it, on the rule that governs concepts.
 
-### US-7 — A developer imports untrusted files, and one that would expand without limit or fetch from elsewhere is refused
+### US-7 — A developer imports untrusted files, and one that would expand without limit or fetch from elsewhere is refused — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 An imported file is untrusted input. A developer offering an upload, or importing a file a third party published, is protected without doing anything.
 
@@ -100,7 +114,9 @@ An imported file is untrusted input. A developer offering an upload, or importin
 4. **Given** code that catches `(SkosImportError, SkosImportFailed)`, **When** the safety scan refuses a file, **Then** that code catches it, because both unsafe-file errors are `SkosImportError` subclasses.
 5. **Given** a refused run whose subject carries control characters, escape sequences or newlines from the document, **When** its findings are rendered, **Then** those characters are stripped, so a document cannot drive an operator's terminal or fake an extra line.
 
-### US-8 — An operator imports a vocabulary file from a terminal
+### US-8 — An operator imports a vocabulary file from a terminal — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 An operator setting up or refreshing a deployment has a published SKOS file on disk and works from a shell or a deployment script, not a Python prompt.
 
@@ -112,7 +128,9 @@ An operator setting up or refreshing a deployment has a published SKOS file on d
 4. **Given** a path that does not exist, **When** the command is run with it, **Then** it fails naming the path, writes nothing and exits non-zero. **Given** a path that exists and cannot be read, **Then** it fails saying so, distinctly from a missing one.
 5. **Given** the command's options, **When** they are read, **Then** none names a target vocabulary: the source declares which vocabulary it is.
 
-### US-9 — An operator imports a vocabulary straight from its publisher's address
+### US-9 — An operator imports a vocabulary straight from its publisher's address — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -126,7 +144,9 @@ An operator setting up or refreshing a deployment has a published SKOS file on d
 8. **Given** an address that does not end in an RDF file's extension, **When** it is fetched, **Then** the request asks for Turtle, RDF/XML or JSON-LD, so an address serving several representations answers with one the importer reads.
 9. **Given** a URL import, completed or refused, **When** the command finishes, **Then** no temporary file is left behind.
 
-### US-10 — An operator rehearses an import with a dry run
+### US-10 — An operator rehearses an import with a dry run — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -135,7 +155,9 @@ An operator setting up or refreshing a deployment has a published SKOS file on d
 3. **Given** a source that would be refused, **When** it is dry-run, **Then** the refusal is reported and the command exits non-zero.
 4. **Given** any dry run, **When** it finishes, **Then** its output ends by saying nothing was kept.
 
-### US-11 — An operator reads what a run did
+### US-11 — An operator reads what a run did — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -144,7 +166,9 @@ An operator setting up or refreshing a deployment has a published SKOS file on d
 3. **Given** a run where nothing was created, updated or left untouched, **When** the command finishes, **Then** every count prints as zero rather than being left out.
 4. **Given** `--verbosity 0`, **When** the command finishes, **Then** nothing is printed.
 
-### US-12 — An operator relies on the exit status to stop a deployment when a run is refused
+### US-12 — An operator relies on the exit status to stop a deployment when a run is refused — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -155,6 +179,8 @@ An operator setting up or refreshing a deployment has a published SKOS file on d
 5. **Given** a source that imports and leaves records it no longer mentions in place, **When** the command finishes, **Then** the exit status is zero, because leaving them is a completed import.
 
 ### US-13 — A developer imports one of several vocabularies a file declares by naming it
+
+Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/290
 
 A published file sometimes declares a second vocabulary beside its own, for instance one its concepts map to. A developer who names the one they want gets it, rather than a refusal.
 

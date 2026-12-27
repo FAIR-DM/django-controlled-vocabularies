@@ -6,7 +6,9 @@ A vocabulary of thousands of concepts is too much to offer in one field. A devel
 
 ## User stories
 
-### US-1 — A developer restricts a field to a collection's members
+### US-1 — A developer restricts a field to a collection's members — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -20,7 +22,9 @@ A vocabulary of thousands of concepts is too much to offer in one field. A devel
 8. **Given** a collection listing a URI no concept holds, a collection, or a concept of another vocabulary, **When** the field's choices are read, **Then** that member offers nothing and causes no error.
 9. **Given** the declaration, **When** `makemigrations` and then `makemigrations --check` run, **Then** a migration records the collection's URI and the check reports no further change.
 
-### US-2 — A developer restricts a field to a branch of the hierarchy
+### US-2 — A developer restricts a field to a branch of the hierarchy — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -34,7 +38,9 @@ A vocabulary of thousands of concepts is too much to offer in one field. A devel
 8. **Given** a collection linked below the root, or a concept of another vocabulary with the same address segment, **When** the field's choices are read, **Then** neither is among them.
 9. **Given** the declaration, **When** `makemigrations` and then `makemigrations --check` run, **Then** a migration records the root's URI and the check reports no further change.
 
-### US-3 — A developer reads a branch of the hierarchy as a queryset
+### US-3 — A developer reads a branch of the hierarchy as a queryset — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -46,7 +52,9 @@ A vocabulary of thousands of concepts is too much to offer in one field. A devel
 6. **Given** a root URI held only by another vocabulary, or by no record, **When** the branch is read, **Then** it is empty.
 7. **Given** the branch, **When** it is filtered further, **Then** it chains like any other queryset.
 
-### US-4 — A developer's declaration that could mean two things is refused
+### US-4 — A developer's declaration that could mean two things is refused — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -57,7 +65,9 @@ A vocabulary of thousands of concepts is too much to offer in one field. A devel
 5. **Given** a declaration with no restriction, naming several vocabularies or none, **When** the module is imported, **Then** it behaves as FS-006 describes.
 6. **Given** any declaration with a restriction, **When** the module is imported, **Then** no database query is made.
 
-### US-5 — A developer is told by `manage.py check` when a restriction's target has not been loaded
+### US-5 — A developer is told by `manage.py check` when a restriction's target has not been loaded — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
@@ -70,7 +80,9 @@ A vocabulary of thousands of concepts is too much to offer in one field. A devel
 7. **Given** a database whose tables do not exist yet, **When** `check` runs, **Then** the check reports nothing rather than failing.
 8. **Given** any number of restricted fields, **When** the check runs, **Then** it makes one query.
 
-### US-6 — A person filling in a form browses an ordered collection's members in the publisher's sequence
+### US-6 — A person filling in a form browses an ordered collection's members in the publisher's sequence — **delivered**
+
+Delivered before this spec was written; described from the code in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/288
 
 **Acceptance scenarios**
 
