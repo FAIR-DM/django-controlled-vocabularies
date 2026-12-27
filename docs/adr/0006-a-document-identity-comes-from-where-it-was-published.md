@@ -8,8 +8,8 @@ When a SKOS document is obtained from a remote address and parsed from a local c
 was published at is passed into the parse as its base URI. Relative identifiers in the document
 therefore resolve to the publisher's URIs, not to the copy's location.
 
-`SkosGraph.from_file` takes an optional base URI, threaded through `SkosImporter` and `import_skos`.
-Omitted — which is every local-file caller — the parse takes its base from the file's own location,
+`import_skos()` takes an optional base URI and hands it to `SkosImporter`, which reads the document
+against it. Omitted — which is every local-file caller — the parse takes its base from the file's own location,
 unchanged.
 
 Where a redirect was followed, the published address is the one the document was *served* from, not

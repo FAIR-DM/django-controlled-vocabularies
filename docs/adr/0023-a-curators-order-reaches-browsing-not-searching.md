@@ -6,7 +6,7 @@
 
 Where a field is restricted to a collection the curator marked **ordered**, the concept search
 endpoint returns that collection's members in the curator's sequence — but only while the request
-carries no search term. Once someone types, results return to relevance order.
+carries no search term. Once someone types, results come back in the search's own order, by name.
 
 The ordering lives on the endpoint, in `ConceptAutocompleteView.order_queryset()`. It is not applied
 to the form field's own queryset, and no ordering is promised anywhere else.

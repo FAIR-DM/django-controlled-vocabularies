@@ -54,8 +54,8 @@ The control is a form field and its widget, both in `controlled_vocabularies.for
 `MultiConceptChoiceField` with `MultiConceptWidget`. A form that declares one of these fields itself
 uses the same classes. The control submits each chosen concept's URI.
 
-The control needs a browser running JavaScript. Without it, both fields still work as an ordinary
-required-relation form field; only the search-as-you-type behaviour is unavailable.
+The control needs a browser running JavaScript. Without it, the field shows only the concepts the
+row already holds, and no other concept can be chosen. The form's validation is unchanged.
 
 Neither widget draws a `required` attribute on its select. The search box hides the select, so the
 browser's own check would refuse the form while pointing at a control nobody can see. A required
@@ -65,7 +65,11 @@ select still carries `aria-required="true"` for assistive technology.
 ## Searching a large vocabulary
 
 A search matches its text anywhere in a label, ignoring case, in the control and on a
-vocabulary's page alike. How much of the database it reads depends on the database:
+vocabulary's page alike. Case is ignored with one limit that belongs to the database rather than to
+this package: SQLite folds case for ASCII letters only, so a concept named *Ökologie* is found by
+*ÖKOLOGIE* and not by *ökologie*, and PostgreSQL folds the whole of Unicode and matches either way
+([ADR 0014](../adr/0014-database-collation-differences-are-disclosed-not-repaired.md)). How much of
+the database a search reads depends on the database:
 
 - **PostgreSQL.** The package's migrations add trigram indexes over each concept's preferred
   label and its `search_text`, so a search of three or more characters reads the index rather

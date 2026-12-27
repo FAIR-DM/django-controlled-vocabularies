@@ -129,7 +129,8 @@ class ConceptAutocompleteView(AutocompleteModelView):
 
     def order_queryset(self, queryset: QuerySet) -> QuerySet:
         """Order by an ordered collection's own sequence while the search box is empty."""
-        # A typed query wants relevance, not the curator's browsing sequence.
+        # A typed query comes back in the search's own order, by name, not the curator's
+        # browsing sequence.
         if self.query:
             return super().order_queryset(queryset)
 

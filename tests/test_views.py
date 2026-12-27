@@ -136,6 +136,27 @@ class TestConceptAutocompleteResults:
 
 @pytest.mark.django_db
 class TestConceptAutocompleteSearch:
+    @pytest.mark.parametrize(
+        ("label", "term", "found_on_sqlite"),
+        [
+            ("Ecology", "ECOLOGY", True),
+            ("Ökologie", "ÖKOLOGIE", True),
+            ("Ökologie", "ökologie", False),
+            ("Гидрология", "гидрология", False),
+        ],
+    )
+    def test_case_is_ignored_for_ascii_letters_only_on_sqlite(
+        self, label, term, found_on_sqlite
+    ):
+        # SQLite's LIKE folds ASCII letters only; PostgreSQL folds every letter
+        # (docs/adr/0014-database-collation-differences-are-disclosed-not-repaired.md).
+        concept = RecordFactory(label=label)
+
+        response = unrestricted_get(q=term)
+
+        found = found_on_sqlite or connection.vendor != "sqlite"
+        assert result_uris(response) == ([concept.uri] if found else [])
+
     def test_a_fragment_of_an_alternative_label_finds_the_concept_by_its_preferred_label(
         self,
     ):
@@ -625,7 +646,7 @@ class TestConceptAutocompleteOrderedCollectionSequence:
 
         assert result_uris(self.get()) == [alpha.uri, charlie.uri, bravo.uri]
 
-    def test_a_typed_search_term_returns_to_relevance_order(self):
+    def test_a_typed_search_term_returns_to_name_order(self):
         scheme = ConceptSchemeFactory(name="Rock type")
         collection, members = collection_with_members(
             scheme=scheme,
