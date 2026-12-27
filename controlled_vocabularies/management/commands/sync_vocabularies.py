@@ -1,4 +1,7 @@
-"""The ``sync_vocabularies`` command, which loads every vocabulary a site uses (FS-007)."""
+"""The ``sync_vocabularies`` command, which loads every vocabulary a site uses.
+
+Specified in FS-007.
+"""
 
 from __future__ import annotations
 

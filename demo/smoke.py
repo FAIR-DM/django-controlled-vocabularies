@@ -29,7 +29,8 @@ OTHER_VOCABULARY_CONCEPT = "Collection"
 HIDDEN_LABEL_SEARCH_TERM = "Datset"
 
 #: Chosen because its page carries a stored relation, membership in both seeded collections and a
-#: German-only note beside an English-only definition, which exercises the language fallback (FS-012 US-2).
+#: German-only note beside an English-only definition, which exercises the language
+#: fallback (FS-012 US-2).
 AUTHORED_CONCEPT = "Fieldwork"
 
 #: Record-valued rows link by short form (``{scheme.slug}:{record.slug}``), never by plain label.

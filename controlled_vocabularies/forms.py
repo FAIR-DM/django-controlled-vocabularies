@@ -175,7 +175,8 @@ class ConceptWidget(
         """
         return False
 
-    # Initialises the control in an inline row added by "Add another", which django-tomselect misses (FS-009 US-10).
+    # Initialises the control in an inline row added by "Add another", which
+    # django-tomselect misses (FS-009 US-10).
     class Media:
         js = ["controlled_vocabularies/js/concept-inline.js"]
 
