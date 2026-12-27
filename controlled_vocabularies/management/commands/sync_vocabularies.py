@@ -28,7 +28,6 @@ from controlled_vocabularies.fields import Vocabulary
 from controlled_vocabularies.management.commands.import_skos import DryRun
 from controlled_vocabularies.management.rendering import (
     ReportRenderer,
-    refusal_message,
 )
 from controlled_vocabularies.management.sources import SourceCache, SourceResolver
 from controlled_vocabularies.models import ConceptScheme
@@ -149,8 +148,8 @@ class Command(BaseCommand):
             for slug in slugs
         }
         loaded = set(outcomes.values())
-        # A failed declaration's URI is unknown until its source is read, so it may be any
-        # vocabulary a field names.
+        # A failed declaration's URI is unknown until its source is read, so it may be
+        # any vocabulary a field names.
         declaration_failed = None in loaded
         for uri in uris:
             if uri in loaded:
@@ -353,7 +352,9 @@ class Command(BaseCommand):
             )
         except (SkosImportFailed, SkosImportError) as exc:
             raise CommandError(
-                refusal_message(exc, served=resolved.base_uri, typed=source)
+                ReportRenderer.refusal_message(
+                    exc, served=resolved.base_uri, typed=source
+                )
             ) from exc
         finally:
             resolver.cleanup()

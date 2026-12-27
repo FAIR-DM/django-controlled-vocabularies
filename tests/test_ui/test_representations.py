@@ -34,7 +34,7 @@ class GuardedConceptView(LoginRequiredMixin, ConceptDetailView):
 
 
 class OwnTermView(RepresentationMixin, DetailView):
-    """A project's own view, built as the documentation shows: the mixin and a DetailView."""
+    """A project's own view, built as the docs show: the mixin and a DetailView."""
 
     model = Record
 

@@ -1,4 +1,4 @@
-"""URL configuration routing subclasses of the browsing views that change only the row."""
+"""URL configuration routing browsing-view subclasses that change only the row."""
 
 from django.urls import include, path
 

@@ -252,7 +252,7 @@ def assert_carries_no_untranslated_text(module: ModuleType) -> None:
     visitor = visit_fields_checks_source(Path(inspect.getfile(module)).read_text())
 
     assert visitor.bare_literals == [], (
-        f"{module.__name__} passes a bare, untranslated literal to a user-visible sink: "
+        f"{module.__name__} passes a bare literal to a user-visible sink: "
         f"{visitor.bare_literals}"
     )
     assert visitor.positional_placeholders == [], (

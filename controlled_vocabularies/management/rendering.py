@@ -16,54 +16,6 @@ from controlled_vocabularies.exchange.report import ImportReport
 from controlled_vocabularies.models import ConceptScheme
 
 
-def vocabulary_uris(report: ImportReport) -> set[str]:
-    """Return which of the URIs a run created or updated are vocabularies.
-
-    The report lists vocabularies and records together. Read this before a dry run's
-    transaction is rolled back, while the vocabulary is still held.
-
-    Args:
-        report: The run's report.
-
-    Returns:
-        The URIs in ``created`` and ``updated`` that belong to a vocabulary.
-    """
-    return set(
-        ConceptScheme.objects.filter(
-            uri__in=[*report.created, *report.updated]
-        ).values_list("uri", flat=True)
-    )
-
-
-def refusal_message(
-    exc: SkosImportError | SkosImportFailed, *, served: str | None, typed: str
-) -> str:
-    """Return a refused import as plain sentences naming the address the operator typed.
-
-    A redirected address is read from where it was served, so the import names that
-    address. An operator who typed a PURL is told about the address they typed
-    (docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
-
-    Args:
-        exc: The import's refusal.
-        served: The address the document was served from, or ``None`` for a local file.
-        typed: The source as the operator gave it.
-
-    Returns:
-        One line per finding, or the refusal's message, with no list brackets.
-    """
-    if isinstance(exc, SkosImportFailed):
-        findings = [
-            replace(finding, subject=typed) if finding.subject == served else finding
-            for finding in exc.report.fatal
-        ]
-        return "\n".join(finding.render() for finding in findings)
-    message = "\n".join(exc.messages)
-    if served is None:
-        return message
-    return message.replace(f"'{served}'", f"'{typed}'")
-
-
 class ReportRenderer:
     """Turn an :class:`ImportReport` into translated lines a curator reads at a terminal.
 
@@ -78,6 +30,56 @@ class ReportRenderer:
         vocabularies: The URIs in the report that are vocabularies. They are counted on
             their own, so the record counts are of concepts and collections only.
     """
+
+    @staticmethod
+    def vocabulary_uris(report: ImportReport) -> set[str]:
+        """Return which of the URIs a run created or updated are vocabularies.
+
+        The report lists vocabularies and records together. Read this before a dry run's
+        transaction is rolled back, while the vocabulary is still held.
+
+        Args:
+            report: The run's report.
+
+        Returns:
+            The URIs in ``created`` and ``updated`` that belong to a vocabulary.
+        """
+        return set(
+            ConceptScheme.objects.filter(
+                uri__in=[*report.created, *report.updated]
+            ).values_list("uri", flat=True)
+        )
+
+    @staticmethod
+    def refusal_message(
+        exc: SkosImportError | SkosImportFailed, *, served: str | None, typed: str
+    ) -> str:
+        """Return a refused import as plain sentences, naming the address typed.
+
+        A redirected address is read from where it was served, so the import names that
+        address. An operator who typed a PURL is told about the address they typed
+        (docs/adr/0006-a-document-identity-comes-from-where-it-was-published.md).
+
+        Args:
+            exc: The import's refusal.
+            served: The address the document was served from, ``None`` for a local file.
+            typed: The source as the operator gave it.
+
+        Returns:
+            One line per finding, or the refusal's message, with no list brackets.
+        """
+        if isinstance(exc, SkosImportFailed):
+            findings = [
+                replace(finding, subject=typed)
+                if finding.subject == served
+                else finding
+                for finding in exc.report.fatal
+            ]
+            return "\n".join(finding.render() for finding in findings)
+        message = "\n".join(exc.messages)
+        if served is None:
+            return message
+        return message.replace(f"'{served}'", f"'{typed}'")
 
     def __init__(
         self,

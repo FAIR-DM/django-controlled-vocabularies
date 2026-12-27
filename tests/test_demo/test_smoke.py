@@ -294,10 +294,10 @@ def served_by_the_test_client(client, monkeypatch):
     base = "http://demo.test"
 
     def get(url, headers=None):
-        # The test settings carry no locale middleware, so the language is activated here.
+        # The test settings carry no locale middleware, so activate the language here.
         language = (headers or {}).get("Accept-Language", "en")
-        # The walk asks for the demo's mount point; the test URL configuration mounts the
-        # pages elsewhere.
+        # The walk asks for the demo's mount point; the test URLs mount the pages
+        # elsewhere.
         path = url.removeprefix(base).replace(
             "/browse/", reverse("controlled_vocabularies_ui:vocabulary-list"), 1
         )

@@ -18,8 +18,6 @@ from controlled_vocabularies.exchange.report import ImportReport
 from controlled_vocabularies.exchange.skos import import_skos
 from controlled_vocabularies.management.rendering import (
     ReportRenderer,
-    refusal_message,
-    vocabulary_uris,
 )
 from controlled_vocabularies.management.sources import SourceResolver
 
@@ -106,7 +104,7 @@ class Command(BaseCommand):
                             serialization=resolved.serialization,
                             base_uri=resolved.base_uri,
                         )
-                        vocabularies = vocabulary_uris(report)
+                        vocabularies = ReportRenderer.vocabulary_uris(report)
                         raise DryRun(report)  # noqa: TRY301 - must sit inside the block it unwinds
                 except DryRun as done:
                     report = done.report
@@ -116,12 +114,14 @@ class Command(BaseCommand):
                     serialization=resolved.serialization,
                     base_uri=resolved.base_uri,
                 )
-                vocabularies = vocabulary_uris(report)
+                vocabularies = ReportRenderer.vocabulary_uris(report)
         except (SkosImportFailed, SkosImportError) as exc:
             # str(exc) is one generic line or a list's repr; the sentences are in the
             # findings and the messages.
             raise CommandError(
-                refusal_message(exc, served=resolved.base_uri, typed=source)
+                ReportRenderer.refusal_message(
+                    exc, served=resolved.base_uri, typed=source
+                )
             ) from exc
         finally:
             resolver.cleanup()
