@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 
+from demo import settings as demo_settings
+
 # Runs in a fresh interpreter because django.setup() runs once per process, and the
 # script forces DJANGO_SETTINGS_MODULE because pytest-django exports tests.settings to
 # subprocesses.
@@ -79,7 +81,7 @@ print("DEMO_BASE_ADDRESS_OK")
 
 
 class TestDemoBaseAddress:
-    def test_the_locally_authored_vocabularys_identifier_moves_and_the_imported_ones_does_not(
+    def test_the_vocabulary_created_in_code_sits_under_the_base_address_and_the_imported_one_does_not(
         self, tmp_path
     ):
         env = dict(os.environ, DEMO_DB_PATH=str(tmp_path / "demo.sqlite3"))
@@ -92,3 +94,28 @@ class TestDemoBaseAddress:
         )
         assert result.returncode == 0, result.stderr
         assert "DEMO_BASE_ADDRESS_OK" in result.stdout
+
+
+# A fresh interpreter in which the front end's package cannot be imported, as on an
+# install without the ``ui`` extra.
+MISSING_UI_EXTRA_SCRIPT = """
+import sys
+sys.modules["mvp"] = None
+import demo.settings
+"""
+
+
+class TestDemoIsRecognisableAsAnExample:
+    def test_the_secret_key_is_the_committed_throwaway_value(self):
+        assert demo_settings.SECRET_KEY.startswith("django-insecure-")
+
+    def test_the_demo_stops_and_names_the_extra_when_the_front_end_is_missing(self):
+        result = subprocess.run(  # noqa: S603 — fixed interpreter, literal script, no user input
+            [sys.executable, "-c", MISSING_UI_EXTRA_SCRIPT],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        assert result.returncode == 1
+        assert "django-controlled-vocabularies[ui]" in result.stderr

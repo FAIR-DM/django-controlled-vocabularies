@@ -23,6 +23,7 @@ from controlled_vocabularies.management.commands import (
 )
 from controlled_vocabularies.management.commands.import_skos import Command
 from controlled_vocabularies.models import ConceptScheme, Record
+from tests.factories import RecordFactory, labelled
 from tests.i18n_sweep import visit_management_source
 
 FIXTURES = Path(__file__).parent.parent.parent / "fixtures" / "skos"
@@ -583,6 +584,19 @@ class TestImportSkosCommandExitsZeroOnACompletedRun:
         mock_exit.assert_not_called()
         assert Record.objects.filter(uri="http://example.org/rocks/granite").exists()
 
+    def test_a_completed_run_that_leaves_records_absent_from_the_source_exits_zero(
+        self, db
+    ):
+        call_command("import_skos", str(FIXTURES / "rocks.ttl"), stdout=StringIO())
+        absent = RecordFactory(scheme=ConceptScheme.objects.get(uri=ROCKS_URI))
+        command = Command(stdout=StringIO())
+        with mock.patch("sys.exit") as mock_exit:
+            command.run_from_argv(
+                ["manage.py", "import_skos", str(FIXTURES / "rocks.ttl")]
+            )
+        mock_exit.assert_not_called()
+        assert Record.objects.filter(pk=absent.pk).exists()
+
     def test_a_refused_run_exits_non_zero_through_the_same_call_site(self, db):
         # The counterpart that gives assert_not_called above its meaning.
         command = Command(stdout=StringIO(), stderr=StringIO())
@@ -593,6 +607,37 @@ class TestImportSkosCommandExitsZeroOnACompletedRun:
         mock_exit.assert_called_once()
         assert mock_exit.call_args.args[0] != 0
         assert ConceptScheme.objects.count() == 0
+
+
+class TestImportSkosCommandNamesRecordsHeldElsewhere:
+    def test_each_record_left_untouched_for_another_vocabulary_is_named(
+        self, db, tmp_path
+    ):
+        RecordFactory(uri="http://a.org/granite", data=labelled("Granite"))
+        RecordFactory(uri="http://a.org/basalt", data=labelled("Basalt"))
+        path = tmp_path / "maps.ttl"
+        path.write_text(
+            "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
+            "<http://b.org/vocab> a skos:ConceptScheme ;\n"
+            '    skos:prefLabel "B"@en .\n'
+            "<http://b.org/rock> a skos:Concept ; "
+            "skos:inScheme <http://b.org/vocab> ;\n"
+            '    skos:prefLabel "Rock"@en .\n'
+            "<http://a.org/granite> a skos:Concept ;\n"
+            "    skos:inScheme <http://a.org/vocab> ;\n"
+            '    skos:prefLabel "Granit"@de .\n'
+            "<http://a.org/basalt> a skos:Concept ;\n"
+            "    skos:inScheme <http://a.org/vocab> ;\n"
+            '    skos:prefLabel "Basalt"@de .\n'
+        )
+        out = StringIO()
+
+        call_command("import_skos", str(path), stdout=out)
+
+        lines = out.getvalue().splitlines()
+        for held in ("http://a.org/granite", "http://a.org/basalt"):
+            assert [line for line in lines if held in line]
+        assert not [line for line in lines if "http://b.org/rock" in line]
 
 
 class TestImportSkosCommandRemovesTheFetchedTemporaryFile:

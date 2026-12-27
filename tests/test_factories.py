@@ -8,6 +8,7 @@ from tests.factories import (
     LinkFactory,
     RecordFactory,
     collection_with_members,
+    concept_below,
     labelled,
     relation_graph,
 )
@@ -148,3 +149,32 @@ class TestCollectionWithMembers:
         collection, _ = collection_with_members(name="Igneous rocks")
 
         assert collection.pref_label == "Igneous rocks"
+
+
+@pytest.mark.django_db
+class TestConceptBelow:
+    def test_the_child_states_its_parent_as_broader_by_default(self):
+        parent = RecordFactory(label="Rock")
+
+        child = concept_below(parent, "Granite")
+
+        assert child.scheme_id == parent.scheme_id
+        assert child.linked_uris("skos:broader") == [parent.uri]
+        assert parent.linked_uris("skos:narrower") == []
+
+    def test_the_parent_can_state_the_child_as_narrower_instead(self):
+        parent = RecordFactory(label="Rock")
+
+        child = concept_below(parent, "Granite", stated_by="parent")
+
+        parent.refresh_from_db()
+        assert parent.linked_uris("skos:narrower") == [child.uri]
+        assert child.linked_uris("skos:broader") == []
+
+    def test_a_scheme_passed_places_the_child_in_that_vocabulary(self):
+        parent = RecordFactory(label="Rock")
+        other = ConceptSchemeFactory()
+
+        child = concept_below(parent, "Granite", scheme=other)
+
+        assert child.scheme_id == other.pk

@@ -103,6 +103,17 @@ class TestSeedDemo:
 
         assert types == [Record.Type.COLLECTION, Record.Type.ORDERED_COLLECTION]
 
+    def test_remote_sensing_and_laboratory_experiment_are_seeded_as_related(self):
+        run_seed_demo()
+
+        authored = ConceptScheme.objects.get(pref_label=AUTHORED_NAME)
+        remote = authored.records.get(pref_label="Remote sensing")
+        laboratory = authored.records.get(pref_label="Laboratory experiment")
+
+        stated_by_remote = laboratory.uri in remote.linked_uris("skos:related")
+        stated_by_laboratory = remote.uri in laboratory.linked_uris("skos:related")
+        assert stated_by_remote or stated_by_laboratory
+
     def test_a_second_run_does_not_duplicate_the_seeded_collections(self):
         run_seed_demo()
         run_seed_demo()

@@ -3,6 +3,7 @@
 import pytest
 import rdflib
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.utils import translation
 from django.utils.functional import Promise
@@ -86,6 +87,17 @@ class TestValidateDocument:
             scheme.full_clean(exclude=["uri", "slug"])
 
         assert raised.value.error_dict["data"][0].code == "document_bad_entries"
+
+    def test_a_refused_entry_keeps_its_predicate_in_params_not_in_the_message(self):
+        with pytest.raises(ValidationError) as refused:
+            validate_document({"skos:altLabel": "Granite"})
+
+        error = refused.value
+        assert error.code == "document_bad_entries"
+        assert isinstance(error.message, Promise)
+        assert "%(predicate)s" in str(error.message)
+        assert error.params == {"predicate": "skos:altLabel"}
+        assert "skos:altLabel" not in str(error.message)
 
 
 class TestDocumentReaders:
@@ -225,6 +237,29 @@ class TestDerivedColumns:
         scheme.save()
 
         assert ConceptScheme.objects.get(pk=scheme.pk).pref_label == "Minerals"
+
+    def test_a_changed_default_language_reaches_pref_label_on_the_next_save(self):
+        scheme = ConceptSchemeFactory(default_language="en")
+        record = RecordFactory(
+            scheme=scheme,
+            data={
+                "skos:prefLabel": [
+                    {"@value": "Granite", "@language": "en"},
+                    {"@value": "Granit", "@language": "de"},
+                ]
+            },
+        )
+        uri, slug = record.uri, record.slug
+
+        scheme.default_language = "de"
+        scheme.save()
+        before_save = Record.objects.get(pk=record.pk).pref_label
+        Record.objects.get(pk=record.pk).save()
+        stored = Record.objects.get(pk=record.pk)
+
+        assert before_save == "Granite"
+        assert stored.pref_label == "Granit"
+        assert (stored.uri, stored.slug) == (uri, slug)
 
     def test_search_text_holds_every_preferred_alternative_and_hidden_label(self):
         record = RecordFactory(
@@ -368,6 +403,78 @@ class TestIdentity:
 
         assert record.slug == "granite"
 
+    def test_a_base_address_change_moves_no_stored_uri(self, settings):
+        scheme = ConceptSchemeFactory()
+        record = RecordFactory(scheme=scheme)
+        publishers = RecordFactory(
+            scheme=scheme, uri="https://publisher.example/vocab/granite"
+        )
+        rows = (scheme, record, publishers)
+        before = [row.uri for row in rows]
+
+        settings.CONTROLLED_VOCABULARIES_BASE_URI = "https://elsewhere.example/terms"
+        for row in rows:
+            row.save()
+
+        assert [type(row).objects.get(pk=row.pk).uri for row in rows] == before
+
+    def test_a_minted_uri_is_found_by_lookup_and_an_unheld_one_is_not(self):
+        record = RecordFactory(label="Granite")
+        RecordFactory(uri="https://publisher.example/vocab/basalt")
+
+        found = Record.objects.get(uri=record.uri)
+
+        assert found == record
+        for unheld in (
+            "https://publisher.example/vocab/gabbro",
+            f"{conf.get_base_uri()}/{record.scheme.slug}/gabbro",
+        ):
+            with pytest.raises(Record.DoesNotExist):
+                Record.objects.get(uri=unheld)
+
+    def test_the_default_base_address_is_used_when_none_is_configured(self, settings):
+        del settings.CONTROLLED_VOCABULARIES_BASE_URI
+
+        scheme = ConceptSchemeFactory(name="Rock types")
+
+        assert conf.get_base_uri() == "http://localhost:8000/vocabularies"
+        assert scheme.uri == "http://localhost:8000/vocabularies/rock-types"
+
+    def test_a_trailing_slash_on_the_base_address_never_doubles_in_a_uri(
+        self, settings
+    ):
+        settings.CONTROLLED_VOCABULARIES_BASE_URI = "https://example.org/terms/"
+
+        record = RecordFactory(label="Granite")
+
+        assert conf.get_base_uri() == "https://example.org/terms"
+        assert record.uri == f"https://example.org/terms/{record.scheme.slug}/granite"
+        assert "//" not in record.uri.removeprefix("https://")
+
+    def test_a_supplied_slug_survives_a_rename(self):
+        record = RecordFactory(slug="custom-slug", label="Granite")
+
+        record.data = labelled("Basalt")
+        record.save()
+
+        assert Record.objects.get(pk=record.pk).slug == "custom-slug"
+
+    def test_a_supplied_slug_another_record_of_the_vocabulary_holds_is_refused(self):
+        first = RecordFactory(slug="custom-slug")
+        second = Record(
+            scheme=first.scheme,
+            type=Record.Type.CONCEPT,
+            slug="custom-slug",
+            uri="https://example.org/other/granite",
+            data=labelled("Granite"),
+        )
+
+        with pytest.raises(ValidationError) as refused:
+            second.full_clean()
+
+        (error,) = refused.value.error_dict["__all__"]
+        assert error.code == "unique_together"
+
     def test_vocabularies_with_the_same_name_get_numbered_slugs(self):
         slugs = [ConceptSchemeFactory(name="Rocks").slug for _ in range(3)]
 
@@ -383,6 +490,14 @@ class TestLink:
         assert link.source.uri in text
         assert "skos:related" in text
         assert "https://example.org/x" in text
+
+    def test_the_target_and_predicate_index_exists_and_no_constraint_is_unique(self):
+        (index,) = Link._meta.indexes
+
+        assert index.name == "link_target_predicate"
+        assert index.fields == ["target", "predicate"]
+        assert not Link._meta.constraints
+        assert not Link._meta.unique_together
 
 
 class TestRecordLinks:
@@ -456,6 +571,37 @@ class TestRecordLinks:
         )
 
         assert self.stored(record) == [("skos:related", "https://example.org/a")] * 2
+
+    def test_a_pair_stated_both_broader_and_related_keeps_both_statements(self):
+        parent = RecordFactory(label="Igneous rock")
+        granite = RecordFactory(
+            scheme=parent.scheme,
+            data=labelled(
+                "Granite",
+                statements={
+                    "skos:broader": [{"@id": parent.uri}],
+                    "skos:related": [{"@id": parent.uri}],
+                },
+            ),
+        )
+
+        assert granite.linked_uris("skos:broader") == [parent.uri]
+        assert granite.linked_uris("skos:related") == [parent.uri]
+        assert self.stored(granite) == [
+            ("skos:broader", parent.uri),
+            ("skos:related", parent.uri),
+        ]
+
+    def test_a_link_to_the_concepts_own_uri_is_stored(self):
+        concept = RecordFactory(label="Granite")
+        concept.data = labelled(
+            "Granite", statements={"skos:related": [{"@id": concept.uri}]}
+        )
+
+        concept.save()
+
+        assert concept.linked_uris("skos:related") == [concept.uri]
+        assert self.stored(concept) == [("skos:related", concept.uri)]
 
     def test_saving_a_changed_document_replaces_the_rows(self):
         record = RecordFactory(
@@ -735,8 +881,124 @@ class TestRecord:
 
         assert collection.member_uris() == [second, first]
 
+    def test_a_concept_removed_from_one_collection_stays_in_another(self):
+        scheme = ConceptSchemeFactory()
+        first, (granite,) = collection_with_members(scheme=scheme, labels=("Granite",))
+        second = RecordFactory(
+            scheme=scheme,
+            type=Record.Type.COLLECTION,
+            data=labelled("Second", statements={"skos:member": [{"@id": granite.uri}]}),
+        )
+
+        first.data = labelled("First")
+        first.save()
+
+        assert first.member_uris() == []
+        assert second.member_uris() == [granite.uri]
+
+    def test_a_member_removed_from_an_unordered_collection_leaves_the_others(self):
+        collection, members = collection_with_members()
+
+        collection.data["skos:member"].pop(1)
+        collection.save()
+
+        assert collection.member_uris() == [members[0].uri, members[2].uri]
+
+    def test_a_member_listed_only_as_a_member_comes_after_the_sequence(self):
+        a, b, c = (f"https://example.org/{name}" for name in "abc")
+        collection = RecordFactory(
+            type=Record.Type.ORDERED_COLLECTION,
+            data=labelled(
+                "Mixed",
+                statements={
+                    "skos:memberList": [{"@id": a}, {"@id": b}],
+                    "skos:member": [{"@id": c}, {"@id": a}],
+                },
+            ),
+        )
+
+        assert collection.member_uris() == [a, b, c]
+
+    def test_membership_asserts_no_relation_between_the_members(self):
+        scheme = ConceptSchemeFactory()
+        one, two = (RecordFactory(scheme=scheme) for _ in range(2))
+        parent = RecordFactory(scheme=scheme)
+        child = concept_below(parent, "Child")
+        concepts = [one, two, parent, child]
+        documents = {concept.pk: concept.data for concept in concepts}
+        RecordFactory(
+            scheme=scheme,
+            type=Record.Type.COLLECTION,
+            data=labelled(
+                "All",
+                statements={
+                    "skos:member": [{"@id": concept.uri} for concept in concepts]
+                },
+            ),
+        )
+
+        stored = {c.pk: Record.objects.get(pk=c.pk) for c in concepts}
+        relations = ("skos:broader", "skos:narrower", "skos:related")
+        assert {pk: record.data for pk, record in stored.items()} == documents
+        for concept in (one, two):
+            assert not any(stored[concept.pk].linked_uris(p) for p in relations)
+            assert not Link.objects.filter(source=concept).exists()
+        assert stored[child.pk].linked_uris("skos:broader") == [parent.uri]
+
+    def test_a_member_of_another_vocabulary_is_returned(self):
+        outsider = RecordFactory()
+        collection = RecordFactory(
+            type=Record.Type.COLLECTION,
+            data=labelled("Mine", statements={"skos:member": [{"@id": outsider.uri}]}),
+        )
+
+        assert collection.scheme != outsider.scheme
+        assert collection.member_uris() == [outsider.uri]
+
+    def test_a_collection_listed_as_a_member_is_not_expanded(self):
+        scheme = ConceptSchemeFactory()
+        inner = collection_with_members(scheme=scheme)[0]
+        outer = RecordFactory(
+            scheme=scheme,
+            type=Record.Type.COLLECTION,
+            data=labelled("Outer", statements={"skos:member": [{"@id": inner.uri}]}),
+        )
+
+        assert outer.member_uris() == [inner.uri]
+
+    def test_a_member_listed_twice_is_returned_once_and_stays_in_the_document(self):
+        concept = RecordFactory()
+        collection = RecordFactory(
+            scheme=concept.scheme,
+            type=Record.Type.COLLECTION,
+            data=labelled(
+                "Twice",
+                statements={"skos:member": [{"@id": concept.uri}] * 2},
+            ),
+        )
+
+        stored = Record.objects.get(pk=collection.pk)
+        assert len(stored.data["skos:member"]) == 2
+        assert stored.member_uris() == [concept.uri]
+
     def test_member_uris_of_a_concept_is_empty(self):
         assert RecordFactory().member_uris() == []
+
+    def test_a_vocabularys_records_are_exactly_the_records_added_to_it(self):
+        first, second = ConceptSchemeFactory(), ConceptSchemeFactory()
+        first_records = [RecordFactory(scheme=first) for _ in range(2)]
+        second_records = [RecordFactory(scheme=second) for _ in range(3)]
+
+        assert set(first.records.all()) == set(first_records)
+        assert set(second.records.all()) == set(second_records)
+
+    def test_a_vocabulary_without_a_default_language_is_refused_when_cleaned(self):
+        scheme = ConceptScheme(data=labelled("Rocks"), default_language="")
+
+        with pytest.raises(ValidationError) as refused:
+            scheme.full_clean(exclude=["uri", "slug"])
+
+        assert refused.value.error_dict["default_language"][0].code == "blank"
 
     def test_deleting_a_vocabulary_deletes_its_records(self):
         record = RecordFactory()
@@ -744,6 +1006,88 @@ class TestRecord:
         record.scheme.delete()
 
         assert not Record.objects.filter(pk=record.pk).exists()
+
+
+class TestModelConstraints:
+    def test_each_uri_and_the_vocabulary_slug_are_unique_columns(self):
+        assert ConceptScheme._meta.get_field("uri").unique
+        assert Record._meta.get_field("uri").unique
+        assert ConceptScheme._meta.get_field("slug").unique
+
+    def test_a_records_vocabulary_column_is_indexed(self):
+        assert Record._meta.get_field("scheme").db_index
+
+    def test_a_records_slug_is_unique_within_its_vocabulary(self):
+        (constraint,) = Record._meta.constraints
+
+        assert constraint.name == "unique_record_slug_per_scheme"
+        assert constraint.fields == ("scheme", "slug")
+
+    def test_concepts_are_indexed_in_the_order_a_vocabulary_lists_them(self):
+        (index,) = Record._meta.indexes
+
+        assert index.name == "record_scheme_type_label"
+        assert [str(expression) for expression in index.expressions] == [
+            "F(scheme)",
+            "F(type)",
+            "Lower(F(pref_label))",
+        ]
+
+    def test_the_database_refuses_two_vocabularies_with_one_uri(self):
+        uri = "https://example.org/rocks"
+        rows = [
+            ConceptScheme(uri=uri, slug=slug, default_language="en", data={})
+            for slug in ("one", "two")
+        ]
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            ConceptScheme.objects.bulk_create(rows)
+
+    def test_the_database_refuses_two_vocabularies_with_one_slug(self):
+        rows = [
+            ConceptScheme(
+                uri=f"https://example.org/{number}",
+                slug="rocks",
+                default_language="en",
+                data={},
+            )
+            for number in ("one", "two")
+        ]
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            ConceptScheme.objects.bulk_create(rows)
+
+    def test_the_database_refuses_two_records_with_one_uri(self):
+        scheme = ConceptSchemeFactory()
+        rows = [
+            Record(
+                scheme=scheme,
+                type=Record.Type.CONCEPT,
+                uri="https://example.org/granite",
+                slug=slug,
+                data={},
+            )
+            for slug in ("one", "two")
+        ]
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            Record.objects.bulk_create(rows)
+
+    def test_the_database_refuses_two_records_of_one_vocabulary_with_one_slug(self):
+        scheme = ConceptSchemeFactory()
+        rows = [
+            Record(
+                scheme=scheme,
+                type=Record.Type.CONCEPT,
+                uri=f"https://example.org/{number}",
+                slug="granite",
+                data={},
+            )
+            for number in ("one", "two")
+        ]
+
+        with pytest.raises(IntegrityError), transaction.atomic():
+            Record.objects.bulk_create(rows)
 
 
 class TestConsumingModelProtection:

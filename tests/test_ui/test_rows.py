@@ -429,6 +429,21 @@ class TestPropertyRowsInferredLinks:
 
         assert len(row_for(rows, "skos:narrower")["entries"]) == 1
 
+    def test_a_link_removed_from_the_stating_concept_leaves_the_other_ones_page(self):
+        parent = RecordFactory(label="Igneous rock")
+        granite = RecordFactory(
+            scheme=parent.scheme,
+            data=labelled(
+                "Granite", statements={"skos:broader": [{"@id": parent.uri}]}
+            ),
+        )
+        assert "skos:narrower" in terms(PropertyRows(parent, "en").build())
+
+        granite.data = labelled("Granite")
+        granite.save()
+
+        assert "skos:narrower" not in terms(PropertyRows(parent, "en").build())
+
     def test_a_concept_of_another_vocabulary_is_not_inferred(self):
         parent = RecordFactory(label="Igneous rock")
         RecordFactory(

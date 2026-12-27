@@ -884,6 +884,34 @@ class TestReimportUpsertsByUri:
 
         assert Record.objects.get(uri=GRANITE).slug == "granite"
 
+    def test_two_identifiers_ending_in_the_same_segment_keep_their_slugs(
+        self, tmp_path
+    ):
+        path = write_turtle(
+            tmp_path,
+            """
+<https://example.org/> a skos:ConceptScheme ;
+    skos:prefLabel "Clays"@en .
+<https://example.org/a/clay> a skos:Concept ;
+    skos:inScheme <https://example.org/> ;
+    skos:prefLabel "Clay A"@en .
+<https://example.org/b/clay> a skos:Concept ;
+    skos:inScheme <https://example.org/> ;
+    skos:prefLabel "Clay B"@en .
+""",
+        )
+
+        import_skos(path)
+        first = dict(Record.objects.values_list("uri", "slug"))
+        import_skos(path)
+        second = dict(Record.objects.values_list("uri", "slug"))
+
+        expected = {
+            "https://example.org/a/clay": "clay",
+            "https://example.org/b/clay": "clay-2",
+        }
+        assert first == second == expected
+
     def test_a_reimport_reports_the_records_it_updated(self):
         import_skos(FIXTURES / "rocks.ttl")
 
@@ -1358,3 +1386,281 @@ class TestRefusedRuns:
         assert fatal_reasons(excinfo) == {FatalReason.VOCABULARY_TARGET_MISMATCH}
         assert not Record.objects.exists()
         assert ConceptScheme.objects.count() == 1
+
+
+@pytest.mark.django_db
+class TestImportOfAVocabularyAlone:
+    def test_a_file_declaring_only_a_vocabulary_creates_it_and_reports_it(
+        self, tmp_path
+    ):
+        path = write_turtle(
+            tmp_path,
+            """
+            <http://example.org/empty/> a skos:ConceptScheme ;
+                skos:prefLabel "Empty"@en .
+            """,
+        )
+
+        report = import_skos(path)
+
+        assert ConceptScheme.objects.get().uri == "http://example.org/empty/"
+        assert report.created == ["http://example.org/empty/"]
+        assert report.updated == []
+        assert not Record.objects.exists()
+
+
+@pytest.mark.django_db
+class TestReimportRefreshesTheVocabularyDocument:
+    URI = "http://example.org/details/"
+
+    def test_changed_and_dropped_details_replace_the_document_and_keep_identity(
+        self, tmp_path
+    ):
+        first = write_turtle(
+            tmp_path,
+            f"""
+            <{self.URI}> a skos:ConceptScheme ;
+                skos:prefLabel "Details"@en ;
+                dcterms:description "Before"@en ;
+                dcterms:publisher "Old publisher" .
+            """,
+            name="first.ttl",
+        )
+        second = write_turtle(
+            tmp_path,
+            f"""
+            <{self.URI}> a skos:ConceptScheme ;
+                skos:prefLabel "Details, revised"@en .
+            """,
+            name="second.ttl",
+        )
+        scheme = ConceptSchemeFactory(uri=self.URI, default_language="de")
+        import_skos(first)
+        slug = ConceptScheme.objects.get().slug
+
+        import_skos(second)
+
+        stored = ConceptScheme.objects.get()
+        assert stored.label("en") == "Details, revised"
+        assert stored.values("dcterms:description") == []
+        assert stored.values("dcterms:publisher") == []
+        assert (stored.uri, stored.slug) == (self.URI, slug)
+        assert stored.default_language == "de"
+        assert stored.pk == scheme.pk
+
+
+@pytest.mark.django_db
+class TestImportIgnoresTheSitesLanguages:
+    def test_configuring_more_languages_changes_nothing_on_the_next_import(
+        self, settings
+    ):
+        settings.LANGUAGES = [("en", "English")]
+        import_skos(FIXTURES / "rocks.ttl")
+        before = (
+            stored_documents(),
+            sorted(Record.objects.values_list("uri", "slug", "pk")),
+            ConceptScheme.objects.values_list("uri", "slug", "pk", "data").get(),
+        )
+
+        settings.LANGUAGES = [("en", "English"), ("de", "German"), ("fr", "French")]
+        import_skos(FIXTURES / "rocks.ttl")
+
+        after = (
+            stored_documents(),
+            sorted(Record.objects.values_list("uri", "slug", "pk")),
+            ConceptScheme.objects.values_list("uri", "slug", "pk", "data").get(),
+        )
+        assert after == before
+
+    def test_a_site_configured_for_one_regional_language_keeps_every_published_tag(
+        self, settings
+    ):
+        settings.LANGUAGES = [("en-gb", "British English")]
+
+        report = import_skos(FIXTURES / "rocks.ttl")
+
+        granite = Record.objects.get(uri=GRANITE)
+        assert {entry["@language"] for entry in granite.values("skos:prefLabel")} == {
+            "en",
+            "de",
+            "fr",
+        }
+        assert granite.label("fr") == "Granite"
+        assert report.held_elsewhere == []
+        assert report.absent_from_source == []
+
+
+@pytest.mark.django_db
+class TestVocabularyNameInAnotherLanguageOnReimport:
+    def test_the_vocabulary_and_its_records_keep_their_slugs(self, tmp_path):
+        before = write_turtle(
+            tmp_path,
+            """
+            <http://example.org/moved/> a skos:ConceptScheme ;
+                skos:prefLabel "Rocks"@en .
+            <http://example.org/moved/a> a skos:Concept ;
+                skos:inScheme <http://example.org/moved/> ;
+                skos:prefLabel "Granite"@en .
+            """,
+            name="before.ttl",
+        )
+        after = write_turtle(
+            tmp_path,
+            """
+            <http://example.org/moved/> a skos:ConceptScheme ;
+                skos:prefLabel "Gesteine"@de .
+            <http://example.org/moved/a> a skos:Concept ;
+                skos:inScheme <http://example.org/moved/> ;
+                skos:prefLabel "Granit"@de .
+            """,
+            name="after.ttl",
+        )
+        import_skos(before)
+        scheme_slug = ConceptScheme.objects.get().slug
+        record_slug = Record.objects.get().slug
+
+        import_skos(after)
+
+        assert ConceptScheme.objects.get().label("de") == "Gesteine"
+        assert ConceptScheme.objects.get().slug == scheme_slug
+        assert Record.objects.get().slug == record_slug
+
+
+@pytest.mark.django_db
+class TestImportedRecordTypes:
+    @pytest.mark.parametrize(
+        ("classes", "expected"),
+        [
+            ("skos:Concept, skos:Collection", Record.Type.COLLECTION),
+            ("skos:Concept, skos:OrderedCollection", Record.Type.ORDERED_COLLECTION),
+            ("skos:Collection, skos:OrderedCollection", Record.Type.ORDERED_COLLECTION),
+        ],
+    )
+    def test_a_subject_with_several_classes_becomes_the_last_one_matched(
+        self, tmp_path, classes, expected
+    ):
+        path = write_turtle(
+            tmp_path,
+            f"""
+            <http://example.org/typed/> a skos:ConceptScheme ;
+                skos:prefLabel "Typed"@en .
+            <http://example.org/typed/x> a {classes} ;
+                skos:inScheme <http://example.org/typed/> ;
+                skos:prefLabel "X"@en .
+            """,
+        )
+
+        import_skos(path)
+
+        assert Record.objects.get().type == expected
+
+    def test_a_concept_without_a_name_in_the_default_language_is_still_created(
+        self, tmp_path
+    ):
+        scheme = ConceptSchemeFactory(uri="http://example.org/german/")
+        path = write_turtle(
+            tmp_path,
+            """
+            <http://example.org/german/> a skos:ConceptScheme ;
+                skos:prefLabel "Deutsch"@de .
+            <http://example.org/german/granit> a skos:Concept ;
+                skos:inScheme <http://example.org/german/> ;
+                skos:prefLabel "Granit"@de .
+            """,
+        )
+
+        report = import_skos(path)
+
+        record = Record.objects.get(scheme=scheme)
+        assert "http://example.org/german/granit" in report.created
+        assert record.values("skos:prefLabel") == [
+            {"@value": "Granit", "@language": "de"}
+        ]
+
+
+@pytest.mark.django_db
+class TestImportedLinks:
+    def test_a_narrower_link_is_stored_on_the_broader_concept_only(self):
+        import_skos(FIXTURES / "rocks.ttl")
+
+        igneous = Record.objects.get(uri="http://example.org/rocks/igneous")
+        assert igneous.linked_uris("skos:narrower") == [BASALT]
+        assert Record.objects.get(uri=BASALT).linked_uris("skos:broader") == []
+
+    def test_a_related_link_stated_once_is_stored_once_in_the_stating_document(self):
+        import_skos(FIXTURES / "rocks.ttl")
+
+        assert Record.objects.get(uri=GRANITE).linked_uris("skos:related") == [QUARTZ]
+        assert Record.objects.get(uri=QUARTZ).linked_uris("skos:related") == []
+        related = [
+            record.uri
+            for record in Record.objects.all()
+            if record.linked_uris("skos:related")
+        ]
+        assert related == [GRANITE]
+
+    def test_a_concept_broader_than_itself_and_a_cycle_are_stored_as_published(
+        self, tmp_path
+    ):
+        base = "http://example.org/loops/"
+        path = write_turtle(
+            tmp_path,
+            f"""
+            <{base}> a skos:ConceptScheme ; skos:prefLabel "Loops"@en .
+            <{base}a> a skos:Concept ; skos:inScheme <{base}> ;
+                skos:prefLabel "A"@en ; skos:broader <{base}a> .
+            <{base}b> a skos:Concept ; skos:inScheme <{base}> ;
+                skos:prefLabel "B"@en ; skos:broader <{base}c> .
+            <{base}c> a skos:Concept ; skos:inScheme <{base}> ;
+                skos:prefLabel "C"@en ; skos:broader <{base}b> .
+            """,
+        )
+
+        report = import_skos(path)
+
+        assert report.fatal == []
+        assert Record.objects.get(uri=f"{base}a").linked_uris("skos:broader") == [
+            f"{base}a"
+        ]
+        assert Record.objects.get(uri=f"{base}b").linked_uris("skos:broader") == [
+            f"{base}c"
+        ]
+        assert Record.objects.get(uri=f"{base}c").linked_uris("skos:broader") == [
+            f"{base}b"
+        ]
+
+
+@pytest.mark.django_db
+class TestImportedCollections:
+    def test_a_member_neither_in_the_file_nor_held_here_is_stored_as_stated(
+        self, tmp_path
+    ):
+        stranger = "http://elsewhere.example/stranger"
+        path = write_turtle(
+            tmp_path,
+            f"""
+            <http://example.org/set/> a skos:ConceptScheme ;
+                skos:prefLabel "Set"@en .
+            <http://example.org/set/c> a skos:Collection ;
+                skos:inScheme <http://example.org/set/> ;
+                skos:prefLabel "C"@en ;
+                skos:member <{stranger}> .
+            """,
+        )
+
+        import_skos(path)
+
+        collection = Record.objects.get()
+        assert collection.member_uris() == [stranger]
+        assert not Record.objects.filter(uri=stranger).exists()
+
+    def test_an_unordered_collection_losing_a_member_ends_with_the_files_membership(
+        self,
+    ):
+        import_skos(FIXTURES / "rocks.ttl")
+        collection = Record.objects.get(uri=SILICA_BEARING)
+        assert set(collection.member_uris()) == {GRANITE, QUARTZ}
+
+        import_skos(FIXTURES / "rocks_updated.ttl")
+
+        assert Record.objects.get(uri=SILICA_BEARING).member_uris() == [GRANITE]

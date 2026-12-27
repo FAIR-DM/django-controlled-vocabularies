@@ -1,7 +1,10 @@
 """AST visitors that sweep a module's source for untranslated or positional-placeholder strings."""
 
 import ast
+import inspect
 import re
+from pathlib import Path
+from types import ModuleType
 
 TRANSLATION_CALL_NAMES = {"_", "gettext_lazy", "ngettext_lazy"}
 # A `%` not followed by `(` (a named placeholder) or `%` (an escaped percent) is
@@ -158,6 +161,8 @@ class FieldsChecksI18nVisitor(ast.NodeVisitor):
         is_validation_error = isinstance(func, ast.Name) and func.id in {
             "ValidationError",
             "ImproperlyConfigured",
+            "HttpResponse",
+            "Http404",
         }
         is_checks_diagnostic = (
             isinstance(func, ast.Attribute)
@@ -236,3 +241,21 @@ def visit_fields_checks_source(source: str) -> FieldsChecksI18nVisitor:
     visitor = FieldsChecksI18nVisitor()
     visitor.visit(ast.parse(source))
     return visitor
+
+
+def assert_carries_no_untranslated_text(module: ModuleType) -> None:
+    """Fail when a module passes a bare literal or a positional placeholder to a sink.
+
+    Args:
+        module: The module whose source is swept with `FieldsChecksI18nVisitor`.
+    """
+    visitor = visit_fields_checks_source(Path(inspect.getfile(module)).read_text())
+
+    assert visitor.bare_literals == [], (
+        f"{module.__name__} passes a bare, untranslated literal to a user-visible sink: "
+        f"{visitor.bare_literals}"
+    )
+    assert visitor.positional_placeholders == [], (
+        f"{module.__name__} passes a positional placeholder to a translation call: "
+        f"{visitor.positional_placeholders}"
+    )

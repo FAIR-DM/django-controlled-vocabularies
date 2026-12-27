@@ -1568,6 +1568,16 @@ class TestVocabularyDetailConceptPaging:
             "page=2" in href and "unrelated=kept" in href for href in hrefs(response)
         )
 
+    def test_the_side_panel_counts_the_concepts_the_vocabulary_holds(self, client):
+        scheme = ConceptSchemeFactory()
+        RecordFactory.create_batch(3, scheme=scheme)
+        RecordFactory(scheme=scheme, type=Record.Type.COLLECTION)
+        RecordFactory()
+
+        panel = soup_of(client.get(vocabulary_page(scheme))).select_one(SIDE_PANEL)
+
+        assert dd_after(panel, "Concepts").get_text(strip=True) == "3"
+
     def test_a_vocabulary_holding_no_concepts_still_renders_the_rest_of_the_page(
         self, client
     ):
@@ -1760,9 +1770,7 @@ class TestVocabularyDetailConceptSearchEmptyState:
         response = client.get(vocabulary_page(scheme), {"q": "Basalt"})
 
         assert response.status_code == 200
-        repeated = soup_of(response).body.find_all(
-            string=lambda text: "Basalt" in text
-        )
+        repeated = soup_of(response).body.find_all(string=lambda text: "Basalt" in text)
         assert [t for t in repeated if t.parent.name not in {"script", "textarea"}]
 
     def test_a_search_matching_nothing_offers_a_link_back_to_the_unsearched_vocabulary(
@@ -1862,6 +1870,13 @@ class TestVocabularyDetailCollections:
 
         assert list(response.context["collections"]) == []
 
+    def test_a_vocabulary_holding_no_collections_shows_a_dash_for_them(self, client):
+        scheme = ConceptSchemeFactory()
+
+        panel = soup_of(client.get(vocabulary_page(scheme))).select_one(SIDE_PANEL)
+
+        assert dd_after(panel, "Collections").get_text(strip=True) == "—"
+
     def test_collections_are_separate_from_the_concept_list_not_mixed_into_it(
         self, client
     ):
@@ -1878,6 +1893,62 @@ class TestVocabularyDetailCollections:
         assert sorted(listed_pks(response)) == sorted(
             [members[0].pk, members[1].pk, other_concept.pk]
         )
+
+
+@pytest.fixture
+def branded(settings):
+    """Route subclasses of the list and the page that change only the row."""
+    settings.ROOT_URLCONF = "tests.urls_branded"
+
+
+def branded_rows(response):
+    """Return ``(pk, concept count)`` for each row the subclass drew, in order.
+
+    Args:
+        response: The list or page response.
+
+    Returns:
+        The pairs, the count being ``None`` where the row does not carry one.
+    """
+    return [
+        (int(row["data-branded-row"]), row.get("data-concepts"))
+        for row in soup_of(response).select("[data-branded-row]")
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("branded")
+class TestSubclassChangingOnlyTheRow:
+    def test_the_list_keeps_its_order_counts_search_and_facets(self, client):
+        zebra = published("Zebra", publisher="NASA")
+        antelope = published("antelope", publisher="ODM2 Project")
+        RecordFactory.create_batch(2, scheme=zebra)
+        RecordFactory(scheme=zebra, type=Record.Type.COLLECTION)
+        url = reverse("branded-list")
+
+        everything = client.get(url)
+        searched = client.get(url, {"q": "Zebra"})
+        faceted = client.get(url, {"publisher": "ODM2 Project"})
+
+        assert branded_rows(everything) == [(antelope.pk, "0"), (zebra.pk, "2")]
+        assert branded_rows(searched) == [(zebra.pk, "2")]
+        assert branded_rows(faceted) == [(antelope.pk, "0")]
+
+    def test_the_page_keeps_its_concepts_order_search_and_side_panel(self, client):
+        scheme = ConceptSchemeFactory()
+        zebra = RecordFactory(scheme=scheme, label="Zebra")
+        antelope = RecordFactory(scheme=scheme, label="antelope")
+        RecordFactory(scheme=scheme, type=Record.Type.COLLECTION)
+        RecordFactory(label="Elsewhere")
+        url = reverse("branded-detail", kwargs={"slug": scheme.slug})
+
+        everything = client.get(url)
+        searched = client.get(url, {"q": "Zebra"})
+        panel = soup_of(everything).select_one(SIDE_PANEL)
+
+        assert branded_rows(everything) == [(antelope.pk, None), (zebra.pk, None)]
+        assert branded_rows(searched) == [(zebra.pk, None)]
+        assert dd_after(panel, "Concepts").get_text(strip=True) == "2"
 
 
 @pytest.mark.django_db

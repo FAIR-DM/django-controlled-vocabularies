@@ -193,6 +193,23 @@ class TestConceptAutocompleteSearch:
         assert result_uris(response) == [concept.uri]
         assert json.loads(response.content)["results"][0]["display_label"] == "Granite"
 
+    def test_a_concept_matching_on_several_of_its_labels_comes_back_once(self):
+        concept = RecordFactory(
+            data=labelled(
+                "Granite",
+                statements={
+                    "skos:altLabel": [{"@value": "granite rock", "@language": "en"}],
+                    "skos:hiddenLabel": [{"@value": "granite", "@language": "en"}],
+                },
+            )
+        )
+
+        RecordFactory(scheme=concept.scheme, label="Basalt")
+
+        response = unrestricted_get(q="granite")
+
+        assert result_uris(response) == [concept.uri]
+
     def test_a_fragment_of_a_preferred_label_in_any_language_finds_the_concept(
         self,
     ):

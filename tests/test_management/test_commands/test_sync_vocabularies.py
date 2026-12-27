@@ -248,6 +248,18 @@ class TestSyncVocabulariesReportsAFailureAndCarriesOn:
         assert ConceptScheme.objects.get().slug == "rock-type"
         assert "missing" in err.getvalue()
 
+    def test_the_final_error_says_how_many_of_how_many_could_not_be_loaded(self):
+        with (
+            declared(
+                missing=FIXTURES / "does-not-exist.ttl",
+                rock_type=FIXTURES / "rocks.ttl",
+            ),
+            pytest.raises(CommandError) as raised,
+        ):
+            sync()
+
+        assert re.search(r"\b1 of 2\b", str(raised.value))
+
     def test_a_missing_source_is_reported_as_one_plain_sentence(self):
         missing = FIXTURES / "does-not-exist.ttl"
         err = StringIO()
@@ -425,6 +437,22 @@ class TestSyncVocabulariesLoadsWhatFieldsName:
 
         assert ConceptScheme.objects.get().uri == ROCK_TYPE.uri
         assert str(unread) in out
+
+    def test_sources_that_were_not_read_are_not_named_at_verbosity_zero(
+        self, fields_naming
+    ):
+        unread = FIXTURES / "does-not-exist.ttl"
+        fields_naming(
+            ROCK_TYPE.uri,
+            ROCK_TYPE,
+            Vocabulary(ROCK_TYPE.uri, source=unread),
+        )
+
+        with override_settings(CONTROLLED_VOCABULARIES={}):
+            out, _ = sync(verbosity=0)
+
+        assert ConceptScheme.objects.get().uri == ROCK_TYPE.uri
+        assert out == ""
 
     def test_a_vocabulary_with_no_source_is_read_from_its_uri(
         self, fields_naming, http_stub
@@ -616,6 +644,22 @@ class TestSyncVocabulariesKeepsWhatItFetches:
                 sync(refresh=True)
 
         assert "If-None-Match" not in http_stub.request_headers[1]
+
+    def test_a_document_downloaded_under_refresh_is_kept_for_the_next_run(
+        self, http_stub, served_rocks, tmp_path
+    ):
+        with kept_in(tmp_path), declared(rock_type=served_rocks):
+            sync(dry_run=True)
+            http_stub.set_response(
+                "/rocks.ttl",
+                body=(FIXTURES / "rocks.ttl").read_bytes(),
+                content_type="text/turtle",
+                headers={"ETag": '"v2"'},
+            )
+            sync(refresh=True)
+            sync(dry_run=True)
+
+        assert http_stub.request_headers[-1]["If-None-Match"] == '"v2"'
 
     def test_without_a_cache_directory_nothing_is_kept_between_runs(
         self, http_stub, served_rocks

@@ -43,7 +43,7 @@ def check(name, condition):
 
 
 dataset = Dataset.objects.get(name="North Sea heat flow survey")
-check("seed_demo creates datasets", Dataset.objects.count() >= 3)
+check("seed_demo creates its four datasets", Dataset.objects.count() == 4)
 
 pages = {
     "list": reverse("dataset-list"),
