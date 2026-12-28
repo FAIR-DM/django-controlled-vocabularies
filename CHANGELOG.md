@@ -6,6 +6,28 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+<!-- scriv-insert-here -->
+
+## [v0.4.3] - 2026-12-28
+
+### Changed
+
+- Pull request checks skip draft pull requests, and skip the test suite when only documentation or a release changed. Changes are recorded as files in `changelog.d/` instead of lines in `CHANGELOG.md`; run `uvx scriv create` to add one.
+
+- django-mvp-sphinx 0.14 is allowed for the demo documentation.
+
+### Fixed
+
+- A search on the vocabulary list that matches nothing says what was searched for again, below the search box. django-mvp 0.52 dropped that line from its no-match message.
+- The lock file now holds django-mvp 0.52.1.
+
+- `import_skos()` accepts a file that declares several vocabularies when the vocabulary to import is named and is one of those declared. Records the file places in the other vocabularies are reported as held elsewhere instead of refusing the whole file.
+
+- When a vocabulary declared in `CONTROLLED_VOCABULARIES` fails to load, `sync_vocabularies` no longer loads a vocabulary from the source a concept field names. Those vocabularies are reported as not attempted.
+- `import_skos` and `sync_vocabularies` print a refused import as a sentence, count the vocabulary apart from its records ("1 vocabulary created. 7 records created."), and name the address that was typed rather than the one it redirected to.
+
+- The documentation of slugs, vocabulary addresses, the import report, search order, case folding, RDF downloads and the demo's seed data now matches what the code does.
+
 ## [v0.4.2] - 2026-12-14
 
 ### Changed
