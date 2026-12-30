@@ -71,7 +71,7 @@ Delivered before this spec was written; described from the code in https://githu
 
 ### US-5 — A person whose search inside a vocabulary matched nothing sees the term repeated — **delivered**
 
-Delivered in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/308
+Delivered in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/308 (v0.4.3)
 
 Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/292
 

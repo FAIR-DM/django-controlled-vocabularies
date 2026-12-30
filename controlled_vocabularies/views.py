@@ -31,7 +31,9 @@ class ConceptAutocompleteView(AutocompleteModelView):
     allow_anonymous = True
     allowed_filter_fields = []
     allowed_ordering_fields = []
-    value_fields = ["uri"]
+    # display_label is listed here because the widget checks its label field against
+    # value_fields; virtual_fields keeps it out of the values() query.
+    value_fields = ["uri", "display_label"]
     virtual_fields = ["display_label", "vocabulary"]
 
     def search(self, queryset: QuerySet, query: str) -> QuerySet:

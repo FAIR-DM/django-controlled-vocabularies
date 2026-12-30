@@ -2,6 +2,7 @@
 
 import copy
 import inspect
+import logging
 from pathlib import Path
 
 import pytest
@@ -390,6 +391,14 @@ class TestTheControlIsActuallyInstantiated:
         rendered = str(form_class())
 
         assert "new TomSelect" not in rendered
+
+
+class TestBuildingTheControlLogsNoWarning:
+    def test_django_tomselect_logs_no_warning_when_the_control_is_built(self, caplog):
+        with caplog.at_level(logging.WARNING, logger="django_tomselect"):
+            rendered_under_an_ambient_request(lambda: str(SampleForm()))
+
+        assert [record.getMessage() for record in caplog.records] == []
 
 
 @pytest.mark.django_db
