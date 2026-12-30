@@ -180,7 +180,7 @@ Delivered before this spec was written; described from the code in https://githu
 
 ### US-13 — A developer imports one of several vocabularies a file declares by naming it — **delivered**
 
-Delivered in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/308
+Delivered in https://github.com/FAIR-DM/django-controlled-vocabularies/pull/308 (v0.4.3)
 
 Issue: https://github.com/FAIR-DM/django-controlled-vocabularies/issues/290
 
