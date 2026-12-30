@@ -8,6 +8,12 @@ All notable changes to this project are documented in this file. The format foll
 
 <!-- scriv-insert-here -->
 
+## [v0.4.4] - 2026-12-30
+
+### Fixed
+
+- Building a concept search control no longer logs django-tomselect's warning that `display_label` is not in the autocomplete view's `value_fields`. The control shows the same label as before.
+
 ## [v0.4.3] - 2026-12-28
 
 ### Changed
