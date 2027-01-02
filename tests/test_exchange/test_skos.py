@@ -1259,6 +1259,29 @@ class TestRefusedRuns:
         assert not ConceptScheme.objects.exists()
         assert not Record.objects.exists()
 
+    def test_a_link_and_a_predicate_longer_than_the_link_columns_are_imported(
+        self, tmp_path
+    ):
+        long_target = "http://example.org/elsewhere/" + "x" * 520
+        long_predicate = "http://example.org/vocab#" + "y" * 520
+        path = write_turtle(
+            tmp_path,
+            f"""
+            <http://example.org/js/> a skos:ConceptScheme ; skos:prefLabel "S"@en .
+            <http://example.org/js/a> a skos:Concept ;
+                skos:inScheme <http://example.org/js/> ; skos:prefLabel "A"@en ;
+                skos:exactMatch <{long_target}> ;
+                <{long_predicate}> <http://example.org/js/b> .
+            """,
+        )
+
+        report = import_skos(path)
+
+        record = Record.objects.get(uri="http://example.org/js/a")
+        assert record.uri in report.created
+        assert record.linked_uris("skos:exactMatch") == [long_target]
+        assert record.linked_uris(long_predicate) == ["http://example.org/js/b"]
+
     def test_other_schemes_are_imported(self, tmp_path):
         path = write_turtle(
             tmp_path,

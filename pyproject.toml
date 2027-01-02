@@ -127,6 +127,8 @@ extend = "ruff-base.toml"
 "tests/*" = ["S101", "S105", "RUF059"]
 # Inherits tests/settings_core.py wholesale via `import *` to add the ui front end.
 "tests/settings.py" = ["F403", "F405"]
+# Inherits tests/settings.py wholesale to swap the database for PostgreSQL.
+"tests/settings_postgres.py" = ["F403", "F405"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.settings"

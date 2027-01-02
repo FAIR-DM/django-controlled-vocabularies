@@ -60,7 +60,9 @@ The links a record states are copied too, into the `Link` table, one row for eac
 `{"@id": ...}` entry of the document: the `source` record, the `predicate` as stored (a CURIE such
 as `skos:broader`, or a full URI) and the `target` URI. A target is a URI and not a foreign key,
 because a link may point at a concept this site does not hold. A literal, and a link inside an
-embedded blank node, give no row, and a link stated twice gives two. Pages that ask who links to a
+embedded blank node, give no row, and a link stated twice gives two. A link whose predicate or
+target is longer than 500 characters, the most a record's URI can hold, gives no row either. It
+stays in the document. Pages that ask who links to a
 concept, such as its inferred narrower concepts and the vocabulary's top concepts, read this table
 instead of every document.
 

@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 
 PREF_LABEL_MAX_LENGTH = 255
 
+#: The length of a link's predicate and target columns.
+LINK_URI_MAX_LENGTH = 500
+
 #: Leaves room for a ``-12345`` suffix inside the slug column.
 SLUG_BASE_LENGTH = 240
 
@@ -387,7 +390,8 @@ class RecordQuerySet(models.QuerySet):
         """Narrow to records whose document links to ``uri``, under one of ``curies`` when given.
 
         Reads the ``Link`` rows, so a record that holds the URI only as a literal is not
-        returned, and a record that states the link more than once is returned once.
+        returned, and a record that states the link more than once is returned once. A
+        link whose predicate or target is longer than the ``Link`` columns has no row.
 
         Args:
             uri: The URI the records link to.
@@ -614,13 +618,20 @@ class Record(Resource):
     def link_rows(self) -> list["Link"]:
         """Return the unsaved ``Link`` rows this record's document states.
 
+        A link whose predicate or target is longer than its column gives no row, so the
+        database never refuses the save. The document still states it in full. Such a
+        target cannot be the URI of a record on this site, which is stored in a column
+        of the same length.
+
         Returns:
-            One row for each top-level link entry, in stored order.
+            One row for each top-level link entry that fits, in stored order.
         """
         return [
             Link(source=self, predicate=curie, target=target)
             for curie in self.data
+            if len(curie) <= LINK_URI_MAX_LENGTH
             for target in self.linked_uris(curie)
+            if len(target) <= LINK_URI_MAX_LENGTH
         ]
 
     def refresh_links(self) -> None:
@@ -651,7 +662,7 @@ class Link(models.Model):
         help_text=_("The record whose document states the link."),
     )
     predicate = models.CharField(
-        max_length=500,
+        max_length=LINK_URI_MAX_LENGTH,
         verbose_name=_("predicate"),
         help_text=_(
             "The key the link is stored under in the document, written as a CURIE such "
@@ -659,7 +670,7 @@ class Link(models.Model):
         ),
     )
     target = models.CharField(
-        max_length=500,
+        max_length=LINK_URI_MAX_LENGTH,
         verbose_name=_("target"),
         help_text=_(
             "The URI the link points at, as stored. It may name a concept this site "

@@ -38,6 +38,12 @@ Only top-level entries are copied, exactly what `linked_uris()` reads. A link in
 blank node and a literal give no row, and a link stated twice gives two rows, because the table
 reports what the document says and carries no constraint of its own.
 
+`predicate` and `target` hold up to 500 characters, the length of a record's `uri`. A link whose
+predicate or target is longer gives no row, so the database never refuses the save, and stays in
+the document and its exports. Such a target cannot name a record on this site. The columns stay
+bounded because a PostgreSQL B-tree index entry has its own size limit of about 2,700 bytes, so a
+text column under the `(target, predicate)` index would only move the failure to a longer URI.
+
 The document stays the only source of truth, as with `pref_label` and `search_text`. Saving a
 record deletes its rows and builds them again from its document, in the same transaction as the
 save, unless a partial save leaves `data` out. `Record.refresh_links()` does the rebuild, so a
