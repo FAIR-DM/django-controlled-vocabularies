@@ -592,6 +592,32 @@ class TestRecordLinks:
             ("skos:related", parent.uri),
         ]
 
+    def test_a_link_longer_than_its_columns_gives_no_row_and_stays_in_the_document(
+        self,
+    ):
+        long_target = "https://example.org/elsewhere/" + "x" * 520
+        long_predicate = "https://example.org/vocab#" + "y" * 520
+        record = RecordFactory(
+            data=labelled(
+                "X",
+                statements={
+                    "skos:exactMatch": [
+                        {"@id": long_target},
+                        {"@id": "https://example.org/a"},
+                    ],
+                    long_predicate: [{"@id": "https://example.org/b"}],
+                },
+            )
+        )
+
+        record.refresh_from_db()
+        assert self.stored(record) == [("skos:exactMatch", "https://example.org/a")]
+        assert record.linked_uris("skos:exactMatch") == [
+            long_target,
+            "https://example.org/a",
+        ]
+        assert record.linked_uris(long_predicate) == ["https://example.org/b"]
+
     def test_a_link_to_the_concepts_own_uri_is_stored(self):
         concept = RecordFactory(label="Granite")
         concept.data = labelled(

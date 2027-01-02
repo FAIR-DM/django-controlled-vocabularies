@@ -161,6 +161,11 @@ code to make a test pass.
 
 <!-- Rules that apply to this repository only. Leave empty when there are none. -->
 
+- **Run a test whose outcome depends on the database on PostgreSQL too.** The suite runs on
+  SQLite, which does not enforce a `CharField`'s length. `--ds tests.settings_postgres` runs the
+  same tests on the PostgreSQL database that `PGDATABASE` names, with `psycopg` installed, for
+  example `uv run --with "psycopg[binary]" pytest --ds tests.settings_postgres tests/test_models.py`.
+
 ---
 
 **Version**: 1.0.0
