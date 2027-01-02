@@ -1,10 +1,10 @@
-"""The full test settings on PostgreSQL, for tests whose outcome depends on the database.
+"""The full test settings on PostgreSQL, for tests whose outcome depends on it.
 
-SQLite does not enforce a ``CharField``'s length, so a value too long for its column only
-fails on PostgreSQL. Select this module with ``--ds tests.settings_postgres``; the
-connection comes from the ``PGDATABASE``, ``PGHOST``, ``PGPORT``, ``PGUSER`` and
-``PGPASSWORD`` environment variables, which psycopg reads itself, and ``psycopg`` must be
-installed.
+SQLite does not enforce a ``CharField``'s length, so a value too long for its
+column only fails on PostgreSQL. Select this module with
+``--ds tests.settings_postgres``. The connection comes from the ``PGDATABASE``,
+``PGHOST``, ``PGPORT``, ``PGUSER`` and ``PGPASSWORD`` environment variables,
+which psycopg reads itself, and ``psycopg`` must be installed.
 """
 
 import os
